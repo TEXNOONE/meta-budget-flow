@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { BRAND } from "@/lib/brand";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (s: Record<string, unknown>) => ({ mode: s.mode === "signup" ? "signup" : "signin" }) as { mode: "signin" | "signup" },
+  validateSearch: (s: Record<string, unknown>) => ({ mode: s["mode"] === "signup" ? "signup" : "signin" }) as { mode: "signin" | "signup" },
   head: () => ({
     meta: [
       { title: `Kirish va ro'yxatdan o'tish — ${BRAND.name}` },
@@ -59,9 +59,9 @@ function AuthPage() {
     }
   };
 
-  const google = async () => {
+  const google = async (): Promise<void> => {
     const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
-    if (r.error) return toast.error("Google orqali kirib bo'lmadi");
+    if (r.error) { toast.error("Google orqali kirib bo'lmadi"); return; }
     if (r.redirected) return;
     navigate({ to: "/dashboard" });
   };
