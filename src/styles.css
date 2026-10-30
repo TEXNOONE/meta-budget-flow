@@ -115,6 +115,12 @@
     font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
+  html {
+    scroll-behavior: smooth;
+  }
+  section[id] {
+    scroll-margin-top: 5rem;
+  }
 }
 
 @utility bg-hero {
