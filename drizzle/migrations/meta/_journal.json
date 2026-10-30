@@ -8,6 +8,13 @@
       "when": 1793377492899,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793389227807,
+      "tag": "0001_crm_deals_tasks",
+      "breakpoints": true
     }
   ]
 }

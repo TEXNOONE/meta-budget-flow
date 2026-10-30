@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { LayoutDashboard, Megaphone, Users, Briefcase, Plug, Shield, LogOut, Target } from "lucide-react";
+import { LayoutDashboard, Megaphone, Users, Briefcase, Plug, Shield, LogOut, Target, Handshake, ListChecks } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BRAND } from "@/lib/brand";
 
@@ -10,6 +10,8 @@ const nav = [
   { to: "/campaigns", label: "Kampaniyalar", icon: Megaphone },
   { to: "/leads", label: "Lidlar", icon: Users },
   { to: "/clients", label: "Mijozlar", icon: Briefcase },
+  { to: "/savdo", label: "Savdo", icon: Handshake },
+  { to: "/vazifalar", label: "Vazifalar", icon: ListChecks },
   { to: "/meta", label: "Meta ulanish", icon: Plug },
 ] as const;
 

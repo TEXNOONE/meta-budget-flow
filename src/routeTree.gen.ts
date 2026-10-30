@@ -18,6 +18,8 @@ import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
 import { Route as AuthenticatedMetaRouteImport } from './routes/_authenticated/meta'
+import { Route as AuthenticatedSavdoRouteImport } from './routes/_authenticated/savdo'
+import { Route as AuthenticatedVazifalarRouteImport } from './routes/_authenticated/vazifalar'
 import { Route as ApiPublicMetaCallbackRouteImport } from './routes/api/public/meta/callback'
 
 const IndexRoute = IndexRouteImport.update({
@@ -64,6 +66,16 @@ const AuthenticatedMetaRoute = AuthenticatedMetaRouteImport.update({
   path: '/meta',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSavdoRoute = AuthenticatedSavdoRouteImport.update({
+  id: '/savdo',
+  path: '/savdo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedVazifalarRoute = AuthenticatedVazifalarRouteImport.update({
+  id: '/vazifalar',
+  path: '/vazifalar',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiPublicMetaCallbackRoute = ApiPublicMetaCallbackRouteImport.update({
   id: '/api/public/meta/callback',
   path: '/api/public/meta/callback',
@@ -79,6 +91,8 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/meta': typeof AuthenticatedMetaRoute
+  '/savdo': typeof AuthenticatedSavdoRoute
+  '/vazifalar': typeof AuthenticatedVazifalarRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
 }
 export interface FileRoutesByTo {
@@ -90,6 +104,8 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/leads': typeof AuthenticatedLeadsRoute
   '/meta': typeof AuthenticatedMetaRoute
+  '/savdo': typeof AuthenticatedSavdoRoute
+  '/vazifalar': typeof AuthenticatedVazifalarRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
 }
 export interface FileRoutesById {
@@ -103,6 +119,8 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/leads': typeof AuthenticatedLeadsRoute
   '/_authenticated/meta': typeof AuthenticatedMetaRoute
+  '/_authenticated/savdo': typeof AuthenticatedSavdoRoute
+  '/_authenticated/vazifalar': typeof AuthenticatedVazifalarRoute
   '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
 }
 export interface FileRouteTypes {
@@ -116,6 +134,8 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/leads'
     | '/meta'
+    | '/savdo'
+    | '/vazifalar'
     | '/api/public/meta/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -127,6 +147,8 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/leads'
     | '/meta'
+    | '/savdo'
+    | '/vazifalar'
     | '/api/public/meta/callback'
   id:
     | '__root__'
@@ -139,6 +161,8 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/leads'
     | '/_authenticated/meta'
+    | '/_authenticated/savdo'
+    | '/_authenticated/vazifalar'
     | '/api/public/meta/callback'
   fileRoutesById: FileRoutesById
 }
@@ -214,6 +238,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMetaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/savdo': {
+      id: '/_authenticated/savdo'
+      path: '/savdo'
+      fullPath: '/savdo'
+      preLoaderRoute: typeof AuthenticatedSavdoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/vazifalar': {
+      id: '/_authenticated/vazifalar'
+      path: '/vazifalar'
+      fullPath: '/vazifalar'
+      preLoaderRoute: typeof AuthenticatedVazifalarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/meta/callback': {
       id: '/api/public/meta/callback'
       path: '/api/public/meta/callback'
@@ -231,6 +269,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
   AuthenticatedMetaRoute: typeof AuthenticatedMetaRoute
+  AuthenticatedSavdoRoute: typeof AuthenticatedSavdoRoute
+  AuthenticatedVazifalarRoute: typeof AuthenticatedVazifalarRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -240,6 +280,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
   AuthenticatedMetaRoute: AuthenticatedMetaRoute,
+  AuthenticatedSavdoRoute: AuthenticatedSavdoRoute,
+  AuthenticatedVazifalarRoute: AuthenticatedVazifalarRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
