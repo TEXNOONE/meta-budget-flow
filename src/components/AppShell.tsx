@@ -18,7 +18,7 @@ const nav = [
 ] as const;
 const crmNav = [
   { to: "/savdo", label: "Savdo", icon: Handshake },
-  { to: "/vazifalar", label: "Vazifalar", icon: ListChecks, Wallet },
+  { to: "/vazifalar", label: "Vazifalar", icon: ListChecks },
   { to: "/leads", label: "Lidlar", icon: Users },
   { to: "/clients", label: "Mijozlar", icon: Briefcase },
 ] as const;
