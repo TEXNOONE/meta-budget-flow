@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, LayoutGrid, List, Pencil } from "lucide-react";
 import { toast } from "sonner";
+import { AssigneeSelect } from "@/components/AssigneeSelect";
 import { AppShell, Stat } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/brand";
@@ -27,6 +28,7 @@ function Savdo() {
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(empty);
+  const [over, setOver] = useState<string | null>(null);
 
   const deals = useQuery({
     queryKey: ["deals"],
@@ -107,14 +109,14 @@ function Savdo() {
           {DEAL_STAGES.map((s) => {
             const col = rows.filter((d) => d.stage === s.value);
             return (
-              <div key={s.value} className="w-72 shrink-0 rounded-2xl bg-muted p-3">
+              <div key={s.value} onDragOver={(e) => { e.preventDefault(); setOver(s.value); }} onDragLeave={() => setOver(null)} onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData("text/plain"); const d = rows.find((x) => x.id === id); if (d && d.stage !== s.value) move.mutate({ id, stage: s.value }); }} className={`w-72 shrink-0 rounded-2xl bg-muted p-3 transition ${over === s.value ? "ring-2 ring-primary" : ""}`}>
                 <div className="mb-3 flex items-center justify-between px-1">
                   <p className="text-sm font-bold">{s.label} <span className="opacity-60">{col.length}</span></p>
                   <p className="text-xs text-muted-foreground">{fmtMoney(col.reduce((a, d) => a + Number(d.value), 0))}</p>
                 </div>
                 <div className="space-y-2">
                   {col.map((d) => (
-                    <div key={d.id} className="rounded-xl border bg-card p-3 shadow-card">
+                    <div key={d.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", d.id)} className="cursor-grab rounded-xl border bg-card p-3 shadow-card active:cursor-grabbing">
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-semibold">{d.title}</p>
                         <button onClick={() => edit(d)} className="text-muted-foreground hover:text-foreground" aria-label="Tahrirlash"><Pencil className="size-3.5" /></button>
@@ -189,7 +191,7 @@ function Savdo() {
               </div>
               <div><Label>Yopilish sanasi</Label><Input type="date" value={form.expected_close_date} onChange={(e) => setForm({ ...form, expected_close_date: e.target.value })} /></div>
             </div>
-            <div><Label>Mas'ul</Label><Input value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })} /></div>
+            <div><Label>Mas'ul</Label><AssigneeSelect value={form.assigned_to} onChange={(v) => setForm({ ...form, assigned_to: v })} /></div>
             <div><Label>Izoh</Label><Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
           </div>
           <DialogFooter><Button variant="hero" disabled={!form.title.trim() || save.isPending} onClick={() => save.mutate()}>Saqlash</Button></DialogFooter>

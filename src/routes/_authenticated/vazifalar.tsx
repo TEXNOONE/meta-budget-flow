@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import { AssigneeSelect } from "@/components/AssigneeSelect";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { TASK_PRIORITIES, TASK_STATUSES, priorityLabel, type TaskPriority } from "@/lib/crm";
@@ -156,7 +157,7 @@ function Vazifalar() {
                 </Select>
               </div>
             </div>
-            <div><Label>Mas'ul</Label><Input value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })} /></div>
+            <div><Label>Mas'ul</Label><AssigneeSelect value={form.assigned_to} onChange={(v) => setForm({ ...form, assigned_to: v })} /></div>
             <div className="grid grid-cols-3 gap-3">
               {relSelect("Lid", "lead_id", leads.data ?? [])}
               {relSelect("Mijoz", "client_id", clients.data ?? [])}
