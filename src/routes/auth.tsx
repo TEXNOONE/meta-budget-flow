@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BRAND } from "@/lib/brand";
+import { ACCOUNT_TYPES, fetchHome, type AccountType } from "@/lib/account";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>) => ({ mode: s["mode"] === "signup" ? "signup" : "signin" }) as { mode: "signin" | "signup" },
@@ -30,6 +31,7 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [type, setType] = useState<AccountType>("targetolog");
   const [loading, setLoading] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -40,7 +42,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin, data: { full_name: name } },
+          options: { emailRedirectTo: window.location.origin, data: { full_name: name, account_type: type } },
         });
         if (error) throw error;
         toast.success("Hisob yaratildi! Xush kelibsiz 🎉");
@@ -48,7 +50,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
-      navigate({ to: "/dashboard" });
+      navigate({ to: await fetchHome() });
     } catch (err: any) {
       const msg = String(err.message ?? "");
       toast.error(
@@ -63,7 +65,7 @@ function AuthPage() {
     const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
     if (r.error) { toast.error("Google orqali kirib bo'lmadi"); return; }
     if (r.redirected) return;
-    navigate({ to: "/dashboard" });
+    navigate({ to: await fetchHome() });
   };
 
   return (
@@ -114,6 +116,19 @@ function AuthPage() {
           <div className="my-6 flex items-center gap-3 text-xs uppercase text-muted-foreground"><span className="h-px flex-1 bg-border" />yoki<span className="h-px flex-1 bg-border" /></div>
 
           <form onSubmit={submit} className="space-y-4">
+            {isSignup && (
+              <div className="space-y-1.5">
+                <Label>Siz kimsiz?</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {ACCOUNT_TYPES.map((t) => (
+                    <button key={t.value} type="button" onClick={() => setType(t.value)} className={`rounded-xl border p-3 text-left transition ${type === t.value ? "border-primary bg-card ring-2 ring-primary" : "bg-card"}`}>
+                      <p className="font-semibold">{t.label}</p>
+                      <p className="text-xs text-muted-foreground">{t.hint}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {isSignup && (
               <div className="space-y-1.5">
                 <Label htmlFor="name">Ismingiz</Label>
