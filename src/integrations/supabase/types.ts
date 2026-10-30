@@ -216,18 +216,21 @@ export type Database = {
       }
       profiles: {
         Row: {
+          account_type: string | null
           created_at: string
           email: string | null
           full_name: string | null
           id: string
         }
         Insert: {
+          account_type?: string | null
           created_at?: string
           email?: string | null
           full_name?: string | null
           id: string
         }
         Update: {
+          account_type?: string | null
           created_at?: string
           email?: string | null
           full_name?: string | null
