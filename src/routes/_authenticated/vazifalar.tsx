@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, Check, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { AssigneeSelect } from "@/components/AssigneeSelect";
+import { useActiveClient } from "@/lib/account";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { TASK_PRIORITIES, TASK_STATUSES, priorityLabel, type TaskPriority } from "@/lib/crm";
@@ -30,6 +31,7 @@ const DUE_FILTERS = [
 
 function Vazifalar() {
   const qc = useQueryClient();
+  const [activeClient] = useActiveClient();
   const [status, setStatus] = useState<string>("pending");
   const [due, setDue] = useState<string>("all");
   const [open, setOpen] = useState(false);
@@ -76,6 +78,7 @@ function Vazifalar() {
   const endToday = new Date(startToday.getTime() + 86400000);
   const week = new Date(startToday.getTime() + 7 * 86400000);
   const rows = (tasks.data ?? []).filter((t) => {
+    if (activeClient && t.client_id !== activeClient) return false;
     if (status !== "all" && t.status !== status) return false;
     const d = t.due_at ? new Date(t.due_at) : null;
     if (due === "none") return !d;
