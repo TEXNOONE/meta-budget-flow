@@ -35,7 +35,7 @@ export function ConnectMetaCta() {
     <div className="rounded-2xl border border-dashed bg-card p-10 text-center">
       <h3 className="text-xl font-bold">Meta hisobingizni ulang</h3>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Kampaniyalar, byudjet va statistikani ko'rish uchun Facebook hisobingizni ulang.</p>
-      <Button asChild variant="hero" className="mt-5"><Link to="/meta">Meta'ni ulash</Link></Button>
+      <Button asChild variant="hero" className="mt-5"><Link to="/meta" search={{}}>Meta'ni ulash</Link></Button>
     </div>
   );
 }

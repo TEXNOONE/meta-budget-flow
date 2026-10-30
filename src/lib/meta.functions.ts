@@ -71,7 +71,7 @@ export const getMetaStatus = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .maybeSingle();
     return {
-      appConfigured: Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET),
+      appConfigured: Boolean(process.env["META_APP_ID"] && process.env["META_APP_SECRET"]),
       connected: Boolean(data),
       fbName: data?.fb_name ?? null,
       expiresAt: data?.expires_at ?? null,
@@ -86,7 +86,7 @@ export const getMetaAuthUrl = createServerFn({ method: "POST" })
     return { origin: u.origin };
   })
   .handler(async ({ data, context }) => {
-    const appId = process.env.META_APP_ID;
+    const appId = process.env["META_APP_ID"];
     if (!appId) throw new Error("Meta ilovasi sozlanmagan");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const state = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
@@ -235,7 +235,7 @@ export const updateMetaObject = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const token = await getToken(context.userId);
-    const params: Record<string, string> = {};
+    const params: any = {};
     if (data.status) params.status = data.status;
     if (data.dailyBudget !== undefined) params.daily_budget = String(Math.round(data.dailyBudget * 100));
     await graph(`/${numId(data.id)}`, token, params, "POST");
@@ -263,7 +263,7 @@ export const importMetaLeads = createServerFn({ method: "POST" })
           limit: "200",
         }).catch(() => ({ data: [] }));
         for (const l of leads.data ?? []) {
-          const fd: Record<string, string> = {};
+          const fd: any = {};
           for (const x of l.field_data ?? []) fd[x.name] = x.values?.[0] ?? "";
           rows.push({
             user_id: context.userId,

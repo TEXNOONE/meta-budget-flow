@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { fmtMoney } from "@/lib/brand";
 
 export const Route = createFileRoute("/_authenticated/meta")({
-  validateSearch: (s: Record<string, unknown>) => ({ connected: s.connected ? String(s.connected) : undefined, error: s.error ? String(s.error) : undefined }),
+  validateSearch: (s: Record<string, unknown>) => ({ connected: s["connected"] ? String(s["connected"]) : undefined, error: s["error"] ? String(s["error"]) : undefined }) as { connected?: string | undefined; error?: string | undefined },
   head: () => ({ meta: [{ title: "Meta ulanish — Targetly" }] }),
   component: MetaPage,
 });

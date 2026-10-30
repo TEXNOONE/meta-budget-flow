@@ -71,7 +71,7 @@ function Campaigns() {
               {campaigns.isLoading && <tr><td colSpan={8} className="p-10 text-center text-muted-foreground">Yuklanmoqda…</td></tr>}
               {campaigns.error && <tr><td colSpan={8} className="p-10 text-center text-destructive">{(campaigns.error as Error).message}</td></tr>}
               {campaigns.data?.length === 0 && <tr><td colSpan={8} className="p-10 text-center text-muted-foreground">Kampaniyalar yo'q</td></tr>}
-              {campaigns.data?.map((c) => (
+              {campaigns.data?.map((c: any) => (
                 <Fragment key={c.id}>
                   <tr className="border-t hover:bg-muted/40">
                     <td className="p-3">
@@ -137,7 +137,7 @@ function AdsetRows({ campaignId, preset, cur, onEdit, onToggle }: { campaignId: 
   if (q.isLoading) return <tr><td colSpan={8} className="bg-muted/30 p-4 text-center text-xs">Guruhlar yuklanmoqda…</td></tr>;
   return (
     <>
-      {q.data?.map((a) => (
+      {q.data?.map((a: any) => (
         <tr key={a.id} className="bg-muted/30 text-xs">
           <td className="p-3 pl-6"><Switch checked={a.status === "ACTIVE"} onCheckedChange={(v) => onToggle(a.id, v)} /></td>
           <td className="p-3 pl-8">{a.name}</td>

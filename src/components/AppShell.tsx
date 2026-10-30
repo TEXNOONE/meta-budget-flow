@@ -69,7 +69,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
   );
 }
 
-export function Stat({ label, value, hint, accent }: { label: string; value: ReactNode; hint?: string; accent?: boolean }) {
+export function Stat({ label, value, hint, accent }: { label: string; value: ReactNode; hint?: string | undefined; accent?: boolean }) {
   return (
     <div className={`rounded-2xl border p-5 shadow-card ${accent ? "bg-ink text-ink-foreground" : "bg-card"}`}>
       <p className={`text-xs font-semibold uppercase tracking-wide ${accent ? "opacity-70" : "text-muted-foreground"}`}>{label}</p>

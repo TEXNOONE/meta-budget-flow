@@ -23,8 +23,8 @@ export const Route = createFileRoute("/api/public/meta/callback")({
         await supabaseAdmin.from("meta_oauth_states").delete().eq("state", state);
         if (Date.now() - new Date(st.created_at).getTime() > 15 * 60 * 1000) return back("error=expired");
 
-        const appId = process.env.META_APP_ID!;
-        const secret = process.env.META_APP_SECRET!;
+        const appId = process.env["META_APP_ID"]!;
+        const secret = process.env["META_APP_SECRET"]!;
         const t1 = new URL(GRAPH + "/oauth/access_token");
         t1.searchParams.set("client_id", appId);
         t1.searchParams.set("client_secret", secret);

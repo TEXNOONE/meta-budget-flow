@@ -24,7 +24,7 @@ export function useAdAccount() {
   }, []);
   useEffect(() => {
     const list = accounts.data;
-    if (list?.length && (!accountId || !list.some((a) => a.id === accountId))) setAccountId(list[0].id);
+    if (list?.length && (!accountId || !list.some((a) => a.id === accountId))) setAccountId(list[0]!.id);
   }, [accounts.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const setAccountId = (id: string) => {
     localStorage.setItem(KEY, id);
