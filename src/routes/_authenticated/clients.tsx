@@ -25,6 +25,7 @@ function Clients() {
   const [form, setForm] = useState(empty);
   const clients = useQuery({ queryKey: ["clients-full"], queryFn: async () => (await supabase.from("clients").select("*").order("created_at", { ascending: false })).data ?? [] });
   const leads = useQuery({ queryKey: ["leads"], queryFn: async () => (await supabase.from("leads").select("*, clients(name)").order("created_at", { ascending: false })).data ?? [] });
+  const deals = useQuery({ queryKey: ["deals"], queryFn: async () => (await supabase.from("deals").select("*, leads(name), clients(name)").order("created_at", { ascending: false })).data ?? [] });
   const refresh = () => { qc.invalidateQueries({ queryKey: ["clients-full"] }); qc.invalidateQueries({ queryKey: ["clients"] }); };
 
   const add = useMutation({
@@ -72,6 +73,7 @@ function Clients() {
                 <div><p className="font-display text-lg font-bold text-primary">{won}</p><p className="text-xs text-muted-foreground">Sotuv</p></div>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">CPL: {ls.length ? fmtMoney(Number(c.monthly_budget) / ls.length) : "—"}</p>
+              {(() => { const ds = deals.data?.filter((d) => d.client_id === c.id) ?? []; if (!ds.length) return null; const won = ds.filter((d) => d.stage === "won").reduce((a, d) => a + Number(d.value), 0); return <p className="mt-1 text-xs text-muted-foreground">Bitimlar: {ds.length} · Yutilgan bitimlar qiymati: {fmtMoney(won)}</p>; })()}
               {c.notes && <p className="mt-2 text-sm">{c.notes}</p>}
               <Button variant="ink" className="mt-4 w-full" onClick={() => report({ id: c.id, name: c.name, monthly_budget: Number(c.monthly_budget) })}><Copy /> Hisobotni nusxalash</Button>
             </div>

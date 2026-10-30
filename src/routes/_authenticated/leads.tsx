@@ -8,7 +8,8 @@ import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { importMetaLeads } from "@/lib/meta.functions";
 import { useMetaStatus } from "@/hooks/use-ad-account";
-import { LEAD_STATUSES, statusLabel, type LeadStatus } from "@/lib/brand";
+import { LEAD_STATUSES, statusLabel, fmtMoney, type LeadStatus } from "@/lib/brand";
+import { stageLabel } from "@/lib/crm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +35,7 @@ function Leads() {
     queryFn: async () => (await supabase.from("leads").select("*, clients(name)").order("created_at", { ascending: false })).data ?? [],
   });
   const clients = useQuery({ queryKey: ["clients"], queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [] });
+  const deals = useQuery({ queryKey: ["deals"], queryFn: async () => (await supabase.from("deals").select("*, leads(name), clients(name)").order("created_at", { ascending: false })).data ?? [] });
 
   const refresh = () => { qc.invalidateQueries({ queryKey: ["leads"] }); qc.invalidateQueries({ queryKey: ["leads-summary"] }); };
   const setStatus = useMutation({
@@ -110,6 +112,7 @@ function Leads() {
                     <SelectTrigger className="h-8 w-36"><SelectValue>{statusLabel(l.status)}</SelectValue></SelectTrigger>
                     <SelectContent>{LEAD_STATUSES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
                   </Select>
+                  {(() => { const d = deals.data?.find((x) => x.lead_id === l.id); return d ? <p className="mt-1 text-xs text-muted-foreground">Bitim: {stageLabel(d.stage)} · {fmtMoney(Number(d.value), d.currency)}</p> : null; })()}
                 </td>
                 <td className="p-3 text-xs text-muted-foreground">{new Date(l.created_at).toLocaleString("uz-UZ")}</td>
                 <td className="p-3"><Button size="icon" variant="ghost" onClick={() => del.mutate(l.id)}><Trash2 /></Button></td>
