@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Plus, Trash2, Phone } from "lucide-react";
 import { toast } from "sonner";
+import { useActiveClient } from "@/lib/account";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { importMetaLeads } from "@/lib/meta.functions";
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_authenticated/leads")({
 
 function Leads() {
   const qc = useQueryClient();
+  const [activeClient] = useActiveClient();
   const meta = useMetaStatus();
   const importFn = useServerFn(importMetaLeads);
   const [filter, setFilter] = useState<string>("all");

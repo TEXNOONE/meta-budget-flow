@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2, LayoutGrid, List, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { AssigneeSelect } from "@/components/AssigneeSelect";
+import { useActiveClient } from "@/lib/account";
 import { AppShell, Stat } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtMoney } from "@/lib/brand";
@@ -25,6 +26,7 @@ const empty: Form = { title: "", lead_id: "", client_id: "", value: "", currency
 
 function Savdo() {
   const qc = useQueryClient();
+  const [activeClient] = useActiveClient();
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(empty);

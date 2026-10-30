@@ -1,9 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { LayoutDashboard, Megaphone, Users, Briefcase, Plug, Shield, LogOut, Target, Handshake, ListChecks } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BRAND } from "@/lib/brand";
+import { ACCOUNT_TYPES, homeFor, useActiveClient, type AccountType } from "@/lib/account";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const nav = [
   { to: "/dashboard", label: "Bosh panel", icon: LayoutDashboard },
@@ -14,6 +17,15 @@ const nav = [
   { to: "/vazifalar", label: "Vazifalar", icon: ListChecks },
   { to: "/meta", label: "Meta ulanish", icon: Plug },
 ] as const;
+const crmNav = [
+  { to: "/savdo", label: "Savdo", icon: Handshake },
+  { to: "/vazifalar", label: "Vazifalar", icon: ListChecks },
+  { to: "/leads", label: "Lidlar", icon: Users },
+  { to: "/clients", label: "Mijozlar", icon: Briefcase },
+  { to: "/dashboard", label: "Bosh panel", icon: LayoutDashboard },
+  { to: "/campaigns", label: "Kampaniyalar", icon: Megaphone },
+  { to: "/meta", label: "Meta ulanish", icon: Plug },
+] as const;
 
 export function useMe() {
   return useQuery({
@@ -21,8 +33,11 @@ export function useMe() {
     queryFn: async () => {
       const { data } = await supabase.auth.getUser();
       const u = data.user!;
-      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", u.id);
-      return { id: u.id, email: u.email, isAdmin: (roles ?? []).some((r) => r.role === "super_admin") };
+      const [{ data: roles }, { data: prof }] = await Promise.all([
+        supabase.from("user_roles").select("role").eq("user_id", u.id),
+        supabase.from("profiles").select("account_type").eq("id", u.id).maybeSingle(),
+      ]);
+      return { id: u.id, email: u.email, accountType: (prof?.account_type ?? null) as AccountType | null, isAdmin: (roles ?? []).some((r) => r.role === "super_admin") };
     },
   });
 }
@@ -30,7 +45,18 @@ export function useMe() {
 export function AppShell({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   const { data: me } = useMe();
   const navigate = useNavigate();
-  const items = me?.isAdmin ? [...nav, { to: "/admin", label: "Super admin", icon: Shield } as const] : nav;
+  const qc = useQueryClient();
+  const [activeClient, setActiveClient] = useActiveClient();
+  const clients = useQuery({ queryKey: ["clients"], queryFn: async () => (await supabase.from("clients").select("id,name").order("name")).data ?? [] });
+  const setType = async (t: AccountType) => {
+    if (!me) return;
+    const { error } = await supabase.from("profiles").update({ account_type: t }).eq("id", me.id);
+    if (error) return;
+    await qc.invalidateQueries({ queryKey: ["me"] });
+    navigate({ to: homeFor(t) });
+  };
+  const base = me?.accountType === "crm" ? crmNav : nav;
+  const items = me?.isAdmin ? [...base, { to: "/admin", label: "Super admin", icon: Shield } as const] : nav;
 
   return (
     <div className="flex min-h-screen">
@@ -46,6 +72,23 @@ export function AppShell({ title, actions, children }: { title: string; actions?
             </Link>
           ))}
         </nav>
+        <div className="mb-3 space-y-2 px-1">
+          <p className="px-2 text-xs opacity-70">Kompaniya</p>
+          <Select value={activeClient || "all"} onValueChange={(v) => setActiveClient(v === "all" ? "" : v)}>
+            <SelectTrigger className="h-9 border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Barcha kompaniyalar</SelectItem>
+              {clients.data?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {me?.accountType && (
+            <div className="grid grid-cols-2 gap-1 rounded-lg bg-sidebar-accent p-1 text-xs font-semibold">
+              {ACCOUNT_TYPES.map((t) => (
+                <button key={t.value} onClick={() => setType(t.value)} className={`rounded-md py-1.5 transition ${me.accountType === t.value ? "bg-sidebar-primary text-sidebar-primary-foreground" : ""}`}>{t.label}</button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="border-t border-sidebar-border pt-4">
           <p className="truncate px-3 text-xs opacity-70">{me?.email}</p>
           <button onClick={async () => { await supabase.auth.signOut(); navigate({ to: "/auth", search: { mode: "signin" } }); }} className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-sidebar-accent">
@@ -66,6 +109,19 @@ export function AppShell({ title, actions, children }: { title: string; actions?
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </header>
         <main className="px-6 pb-16 pt-4 md:px-10">{children}</main>
+        <Dialog open={!!me && !me.accountType}>
+          <DialogContent className="[&>button]:hidden">
+            <DialogHeader><DialogTitle>Siz kimsiz?</DialogTitle></DialogHeader>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {ACCOUNT_TYPES.map((t) => (
+                <button key={t.value} onClick={() => setType(t.value)} className="rounded-xl border bg-card p-4 text-left transition hover:ring-2 hover:ring-primary">
+                  <p className="font-semibold">{t.label}</p>
+                  <p className="text-xs text-muted-foreground">{t.hint}</p>
+                </button>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
