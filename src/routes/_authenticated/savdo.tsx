@@ -71,7 +71,7 @@ function Savdo() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const rows = deals.data ?? [];
+  const rows = (deals.data ?? []).filter((d) => !activeClient || d.client_id === activeClient);
   const stats = dealStats(rows, leads.data?.length ?? 0);
   type Row = (typeof rows)[number];
   const edit = (d: Row) => {

@@ -63,7 +63,7 @@ function Leads() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const rows = (leads.data ?? []).filter((l) => (filter === "all" || l.status === filter) && (!search || `${l.name} ${l.phone ?? ""} ${l.campaign ?? ""}`.toLowerCase().includes(search.toLowerCase())));
+  const rows = (leads.data ?? []).filter((l) => (!activeClient || l.client_id === activeClient) && (filter === "all" || l.status === filter) && (!search || `${l.name} ${l.phone ?? ""} ${l.campaign ?? ""}`.toLowerCase().includes(search.toLowerCase())));
 
   return (
     <AppShell

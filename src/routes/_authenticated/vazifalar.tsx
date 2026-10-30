@@ -78,6 +78,7 @@ function Vazifalar() {
   const endToday = new Date(startToday.getTime() + 86400000);
   const week = new Date(startToday.getTime() + 7 * 86400000);
   const rows = (tasks.data ?? []).filter((t) => {
+    if (activeClient && t.client_id !== activeClient) return false;
     if (status !== "all" && t.status !== status) return false;
     const d = t.due_at ? new Date(t.due_at) : null;
     if (due === "none") return !d;
