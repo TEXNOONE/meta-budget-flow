@@ -56,7 +56,7 @@ export function AppShell({ title, actions, children }: { title: string; actions?
     navigate({ to: homeFor(t) });
   };
   const base = me?.accountType === "crm" ? crmNav : nav;
-  const items = me?.isAdmin ? [...base, { to: "/admin", label: "Super admin", icon: Shield } as const] : nav;
+  const items = me?.isAdmin ? [...base, { to: "/admin", label: "Super admin", icon: Shield } as const] : base;
 
   return (
     <div className="flex min-h-screen">
