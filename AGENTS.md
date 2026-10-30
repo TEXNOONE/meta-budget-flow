@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Architecture rules
+- Meta Graph API is called only from server functions in src/lib/meta.functions.ts; per-user long-lived tokens live in `meta_connections` (service-role only, no client RLS policies) — tokens must never reach the browser.
+- Meta OAuth callback is the public route /api/public/meta/callback, validated via one-time rows in `meta_oauth_states`.
+- Roles live in `user_roles` with `has_role()`; super admin is granted by the `handle_new_user` trigger by email.
