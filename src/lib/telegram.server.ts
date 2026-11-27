@@ -76,18 +76,53 @@ async function rate() {
 }
 
 async function todaySales(me: Me) {
-  let q = supabaseAdmin.from("sales").select("branch_id,total_uzs,payment").gte("created_at", dayStartISO());
-  if (me.branchId && !["accountant"].includes(me.role)) q = q.eq("branch_id", me.branchId);
-  const [{ data }, names] = await Promise.all([q, branchNames()]);
+  const own = me.branchId && me.role !== "accountant" ? me.branchId : null;
+  let q = supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", dayStartISO());
+  if (own) q = q.eq("branch_id", own);
+  let dq = supabaseAdmin.from("cash_docs").select("kind,currency,amount").eq("date", tashkentToday());
+  if (own) dq = dq.eq("branch_id", own);
+  const [{ data }, { data: docs }, names] = await Promise.all([q, dq, branchNames()]);
   const by = new Map<string, { cash: number; card: number; n: number }>();
   for (const s of data ?? []) {
     const v = by.get(s.branch_id) ?? { cash: 0, card: 0, n: 0 };
     v[s.payment === "card" ? "card" : "cash"] += Number(s.total_uzs); v.n++; by.set(s.branch_id, v);
   }
-  if (!by.size) return `📊 <b>Bugungi savdo</b> (${tashkentToday()})\nHali savdo yo'q.`;
-  let total = 0;
-  const lines = [...by].map(([b, v]) => { total += v.cash + v.card; return `🏪 <b>${names.get(b) ?? "—"}</b>: ${so(v.cash + v.card)} (${v.n} ta chek)\n   naqd ${so(v.cash)}, karta ${so(v.card)}`; });
-  return `📊 <b>Bugungi savdo</b> (${tashkentToday()})\n\n${lines.join("\n")}\n\n<b>Jami: ${so(total)}</b>`;
+  const head = `📊 <b>Bugungi savdo</b> (${tashkentToday()})`;
+  if (!by.size) return `${head}\nHali savdo yo'q.`;
+  let total = 0, cash = 0, card = 0, n = 0;
+  const lines = [...by].sort((a, b) => b[1].cash + b[1].card - a[1].cash - a[1].card).map(([b, v]) => {
+    total += v.cash + v.card; cash += v.cash; card += v.card; n += v.n;
+    return `🏪 <b>${names.get(b) ?? "—"}</b>: ${so(v.cash + v.card)} (${v.n} ta chek)\n   naqd ${so(v.cash)}, karta ${so(v.card)}`;
+  });
+  const ids = (data ?? []).map((s) => s.id);
+  const [{ data: items }, { data: costs }] = await Promise.all([
+    supabaseAdmin.from("sale_items").select("qty,price_uzs,products(name,unit)").in("sale_id", ids.slice(0, 500)),
+    isMgr(me.role) ? supabaseAdmin.from("sale_costs").select("cogs_uzs").in("sale_id", ids.slice(0, 500)) : Promise.resolve({ data: [] as { cogs_uzs: number }[] }),
+  ]);
+  const top = new Map<string, { q: number; s: number; u: string }>();
+  for (const i of items ?? []) { const k = i.products?.name ?? "—"; const v = top.get(k) ?? { q: 0, s: 0, u: i.products?.unit ?? "" }; v.q += Number(i.qty); v.s += Number(i.qty) * Number(i.price_uzs); top.set(k, v); }
+  const topLines = [...top].sort((a, b) => b[1].s - a[1].s).slice(0, 5).map(([k, v], i) => `${i + 1}. ${k} — ${fmt(v.q)} ${v.u}, ${so(v.s)}`);
+  const r = await rate();
+  const outUZS = (docs ?? []).filter((d) => d.kind === "out").reduce((a, d) => a + toUZS(Number(d.amount), d.currency, r), 0);
+  let text = `${head}\n\n${lines.join("\n")}\n\n<b>Jami: ${so(total)}</b>\nCheklar: ${n} ta, o'rtacha chek: ${so(total / n)}\nNaqd: ${so(cash)} (${Math.round((cash / total) * 100)}%)\nKarta: ${so(card)} (${Math.round((card / total) * 100)}%)\nBugungi chiqimlar: ${so(outUZS)}`;
+  if (isMgr(me.role)) {
+    const cogs = (costs ?? []).reduce((a, x) => a + Number(x.cogs_uzs), 0);
+    text += `\nYalpi foyda: <b>${so(total - cogs)}</b> (marja ${Math.round(((total - cogs) / total) * 100)}%)`;
+  }
+  if (topLines.length) text += `\n\n🔝 <b>Eng ko'p sotilgan</b>\n${topLines.join("\n")}`;
+  return text;
+}
+
+async function expensesToday() {
+  const [{ data }, names, r] = await Promise.all([
+    supabaseAdmin.from("cash_docs").select("category,currency,amount,branch_id,note").eq("kind", "out").eq("date", tashkentToday()),
+    branchNames(), rate(),
+  ]);
+  if (!data?.length) return `💸 <b>Bugungi chiqimlar</b> (${tashkentToday()})\nChiqim yo'q.`;
+  const cat = new Map<string, number>(); let total = 0;
+  for (const d of data) { const v = toUZS(Number(d.amount), d.currency, r); total += v; cat.set(d.category, (cat.get(d.category) ?? 0) + v); }
+  const list = data.slice(0, 20).map((d) => `• ${d.category}${d.branch_id ? ` (${names.get(d.branch_id) ?? ""})` : ""}: ${d.currency === "USD" ? "$" + fmt(Number(d.amount)) : so(Number(d.amount))}${d.note ? ` — ${d.note}` : ""}`);
+  return `💸 <b>Bugungi chiqimlar</b> (${tashkentToday()})\n\n${list.join("\n")}\n\n<b>Toifalar bo'yicha</b>\n${[...cat].map(([k, v]) => `• ${k}: ${so(v)}`).join("\n")}\n\n<b>Jami: ${so(total)}</b>`;
 }
 
 async function monthReport(me: Me) {
@@ -147,21 +182,49 @@ async function purchasesReport() {
   return `🧾 <b>Oxirgi xarid hujjatlari</b>\n\n${lines.join("\n") || "Xaridlar yo'q."}`;
 }
 
-async function payrollRows(employeeIds?: string[]) {
+async function payrollData(employeeIds?: string[]) {
   const m = curMonth(), { startDate, endDate } = monthRange(m);
   let eq = supabaseAdmin.from("employees").select("id,name,daily_rate,currency");
   if (employeeIds) eq = eq.in("id", employeeIds);
   const [{ data: emps }, { data: ts }, { data: paid }] = await Promise.all([
     eq, supabaseAdmin.from("timesheets").select("employee_id,days_worked,bonus,deduction").eq("month", m),
-    supabaseAdmin.from("cash_docs").select("employee_id,amount,currency").eq("category", "ish haqi").gte("date", startDate).lt("date", endDate),
+    supabaseAdmin.from("cash_docs").select("employee_id,amount,currency,date").eq("category", "ish haqi").gte("date", startDate).lt("date", endDate),
   ]);
   return (emps ?? []).map((e) => {
     const t = ts?.find((x) => x.employee_id === e.id);
     const accrued = t ? payroll(Number(e.daily_rate), Number(t.days_worked), Number(t.bonus), Number(t.deduction)) : 0;
-    const p = (paid ?? []).filter((x) => x.employee_id === e.id && x.currency === e.currency).reduce((a, x) => a + Number(x.amount), 0);
-    const bal = payrollBalance(accrued, p), cur = (v: number) => (e.currency === "USD" ? `$${fmt(v)}` : so(v));
-    return `• <b>${e.name}</b>: hisoblangan ${cur(accrued)}, berilgan ${cur(p)}\n   ${bal >= 0 ? `haqdor ${cur(bal)}` : `qarzdor ${cur(-bal)}`}`;
+    const pays = (paid ?? []).filter((x) => x.employee_id === e.id && x.currency === e.currency);
+    const p = pays.reduce((a, x) => a + Number(x.amount), 0);
+    const cur = (v: number) => (e.currency === "USD" ? `$${fmt(v)}` : so(v));
+    return { name: e.name, accrued, paid: p, bal: payrollBalance(accrued, p), cur, pays, days: Number(t?.days_worked ?? 0) };
   });
+}
+async function payrollRows(employeeIds?: string[]) {
+  return (await payrollData(employeeIds)).map((x) => `• <b>${x.name}</b>: hisoblangan ${x.cur(x.accrued)}, berilgan ${x.cur(x.paid)}\n   ${x.bal >= 0 ? `haqdor ${x.cur(x.bal)}` : `qarzdor ${x.cur(-x.bal)}`}`);
+}
+async function advancesReport() {
+  const rows = (await payrollData()).filter((x) => x.pays.length);
+  const lines = rows.map((x) => `• <b>${x.name}</b>: ${x.cur(x.paid)}\n   ${x.pays.map((p) => `${p.date.slice(5)} — ${x.cur(Number(p.amount))}`).join(", ")}`);
+  return `💵 <b>Berilgan avanslar / ish haqi</b> (${curMonth()})\n\n${lines.join("\n") || "Bu oy hali pul berilmagan."}`;
+}
+async function owedReport() {
+  const rows = (await payrollData()).filter((x) => x.bal > 0).sort((a, b) => b.bal - a.bal);
+  const lines = rows.map((x) => `• <b>${x.name}</b>: ${x.cur(x.bal)} (hisoblangan ${x.cur(x.accrued)}, berilgan ${x.cur(x.paid)})`);
+  return `🟢 <b>Haqdorlik</b> — korxona xodimlarga berishi kerak (${curMonth()})\n\n${lines.join("\n") || "Haqdor xodim yo'q."}`;
+}
+async function debtsReport() {
+  const rows = (await payrollData()).filter((x) => x.bal < 0).sort((a, b) => a.bal - b.bal);
+  const lines = rows.map((x) => `• <b>${x.name}</b>: ${x.cur(-x.bal)} (hisoblangan ${x.cur(x.accrued)}, berilgan ${x.cur(x.paid)})`);
+  return `🔴 <b>Qarzdorlik</b> — xodimlar korxonadan qarzdor (${curMonth()})\n\n${lines.join("\n") || "Qarzdor xodim yo'q."}`;
+}
+async function branchStockReport() {
+  const { data: br } = await supabaseAdmin.from("branches").select("id,name").eq("is_central", false).order("name");
+  const parts: string[] = [];
+  for (const b of br ?? []) {
+    const { data } = await supabaseAdmin.from("stock").select("qty,products(name,unit)").eq("branch_id", b.id).gt("qty", 0).order("qty").limit(30);
+    parts.push(`🏪 <b>${b.name}</b>\n${(data ?? []).map((s) => `• ${s.products?.name}: ${fmt(Number(s.qty))} ${s.products?.unit ?? ""}`).join("\n") || "Qoldiq yo'q."}`);
+  }
+  return `📦 <b>Filiallardagi tovar qoldig'i</b>\n\n${parts.join("\n\n") || "Filiallar yo'q."}`;
 }
 async function payrollReport() { return `👥 <b>Ish haqi tabeli</b> (${curMonth()})\n\n${(await payrollRows()).join("\n") || "Xodimlar yo'q."}`; }
 async function myPayroll(me: Me) {
@@ -245,10 +308,13 @@ export const REPORTS: { value: string; label: string }[] = [
   { value: "kun_yakuni", label: "Kun yakuni (avtomatik)" }, { value: "today", label: "Bugungi savdo" }, { value: "month", label: "Oylik hisobot" },
   { value: "cash", label: "Kassa balansi" }, { value: "branches", label: "Filial kassalari" }, { value: "purchases", label: "Xarid hujjatlari" },
   { value: "payroll", label: "Ish haqi tabeli" }, { value: "stock", label: "Ombor qoldig'i" },
+  { value: "expenses", label: "Bugungi chiqimlar" }, { value: "advances", label: "Avanslar (berilgan pul)" }, { value: "owed", label: "Haqdorlik" },
+  { value: "debts", label: "Qarzdorlik" }, { value: "branch_stock", label: "Filiallardagi tovar qoldig'i" },
 ];
 const OWNER_VIEW: Me = { userId: "", name: "", role: "owner", branchId: null };
 const SECTION_FN: Record<string, (me: Me) => Promise<string>> = {
   today: todaySales, month: monthReport, cash: cashReport, branches: branchCash, purchases: purchasesReport, payroll: payrollReport, stock: stockReport,
+  expenses: expensesToday, advances: advancesReport, owed: owedReport, debts: debtsReport, branch_stock: branchStockReport,
 };
 export async function sendSectionNow(targetId: string) {
   const { data } = await supabaseAdmin.from("telegram_targets").select("key,chat_id").eq("id", targetId).maybeSingle();
