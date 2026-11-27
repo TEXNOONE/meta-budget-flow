@@ -3,22 +3,27 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizePhone } from "./phone";
 import { ROLE_LABELS, NON_EXPENSE, cashBalance, monthRange, netProfit, payroll, payrollBalance, toUZS, type Role } from "./erp";
 
-const token = () => {
-  const t = process.env["TELEGRAM_BOT_TOKEN"];
-  if (!t) throw new Error("TELEGRAM_BOT_TOKEN is not configured");
+export const WEBHOOK_URL = "https://project--b621254c-d957-4907-a84b-f22e76663c70-dev.lovable.app/api/public/telegram/webhook";
+/** Token saved by the owner in Telegram settings wins; otherwise the project secret. */
+export async function getToken() {
+  const { data } = await supabaseAdmin.from("telegram_settings").select("bot_token").eq("id", 1).maybeSingle();
+  const t = data?.bot_token || process.env["TELEGRAM_BOT_TOKEN"];
+  if (!t) throw new Error("Telegram token kiritilmagan");
   return t;
-};
-export const webhookSecret = () => createHash("sha256").update(`telegram-webhook:${token()}`).digest("base64url");
-export function checkSecret(actual: string) {
-  const a = Buffer.from(actual), b = Buffer.from(webhookSecret());
+}
+export const secretFor = (t: string) => createHash("sha256").update(`telegram-webhook:${t}`).digest("base64url");
+export async function checkSecret(actual: string) {
+  const a = Buffer.from(actual), b = Buffer.from(secretFor(await getToken()));
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function tg(method: string, body: unknown) {
-  const r = await fetch(`https://api.telegram.org/bot${token()}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!r.ok) console.error(`Telegram ${method} failed [${r.status}]: ${await r.text()}`);
+export async function tg(method: string, body: unknown, tok?: string) {
+  const r = await fetch(`https://api.telegram.org/bot${tok ?? (await getToken())}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = (await r.json().catch(() => ({}))) as { ok?: boolean; description?: string; result?: any };
+  if (!r.ok || !j.ok) console.error(`Telegram ${method} failed [${r.status}]: ${j.description}`);
+  return j;
 }
-const send = (chat_id: number, text: string, reply_markup?: unknown) => tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup });
+const send = (chat_id: number | string, text: string, reply_markup?: unknown) => tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup });
 
 const fmt = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
 const so = (n: number) => `${fmt(n)} so'm`;
@@ -223,5 +228,28 @@ export async function notifyShiftClosed(shiftId: string, closerId: string) {
   const expected = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
   const diff = Number(s.closing_cash ?? 0) - expected;
   const text = `🔒 <b>Kun yakunlandi — ${names.get(s.branch_id) ?? ""}</b>\n${String(s.closed_at).slice(0, 10)}\n\nSavdo: <b>${so(total)}</b> (${s.sales_count} ta chek)\nNaqd: ${so(Number(s.cash_sales))}\nKarta: ${so(Number(s.card_sales))}\nChiqim: ${so(Number(s.cash_out))}\n\nKassa qoldig'i: <b>${so(Number(s.closing_cash ?? 0))}</b>\nKutilgan: ${so(expected)}${Math.abs(diff) >= 1 ? `\n${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}` : ""}`;
-  await Promise.all((links ?? []).filter((l) => ok.has(l.user_id)).map((l) => send(l.chat_id, text)));
+  const { data: ch } = await supabaseAdmin.from("telegram_channels").select("chat_id").in("key", [`branch:${s.branch_id}`, "kun_yakuni"]);
+  await Promise.all([
+    ...(links ?? []).filter((l) => ok.has(l.user_id)).map((l) => send(l.chat_id, text)),
+    ...[...new Set((ch ?? []).map((c) => c.chat_id))].map((id) => send(id, text)),
+  ]);
+}
+
+/** Sections the owner can route to a Telegram channel; "kun_yakuni" is pushed automatically on shift close. */
+export const SECTIONS: { key: string; label: string }[] = [
+  { key: "kun_yakuni", label: "Kun yakuni (barcha filiallar)" }, { key: "today", label: "Bugungi savdo" },
+  { key: "month", label: "Oylik hisobot" }, { key: "cash", label: "Kassa balansi" }, { key: "branches", label: "Filial kassalari" },
+  { key: "purchases", label: "Xarid hujjatlari" }, { key: "payroll", label: "Ish haqi tabeli" }, { key: "stock", label: "Ombor qoldig'i" },
+];
+const OWNER_VIEW: Me = { userId: "", name: "", role: "owner", branchId: null };
+const SECTION_FN: Record<string, (me: Me) => Promise<string>> = {
+  today: todaySales, month: monthReport, cash: cashReport, branches: branchCash, purchases: purchasesReport, payroll: payrollReport, stock: stockReport,
+};
+export async function sendSectionNow(key: string) {
+  const { data } = await supabaseAdmin.from("telegram_channels").select("chat_id").eq("key", key).maybeSingle();
+  if (!data) throw new Error("Bu bo'lim uchun kanal ID kiritilmagan");
+  const fn = SECTION_FN[key] ?? (key.startsWith("branch:") || key === "kun_yakuni" ? async () => "✅ MTG: bu kanalga kun yakuni hisobotlari yuboriladi." : null);
+  if (!fn) throw new Error("Noma'lum bo'lim");
+  const r = await send(data.chat_id, await fn(OWNER_VIEW));
+  if (!r.ok) throw new Error(`Telegram: ${r.description ?? "xabar yuborilmadi"}. Bot kanalga admin qilinganini tekshiring.`);
 }

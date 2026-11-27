@@ -964,6 +964,24 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_channels: {
+        Row: {
+          chat_id: string
+          key: string
+          updated_at: string
+        }
+        Insert: {
+          chat_id: string
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          chat_id?: string
+          key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       telegram_links: {
         Row: {
           chat_id: number
@@ -979,6 +997,24 @@ export type Database = {
           chat_id?: number
           created_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      telegram_settings: {
+        Row: {
+          bot_token: string | null
+          id: number
+          updated_at: string
+        }
+        Insert: {
+          bot_token?: string | null
+          id?: number
+          updated_at?: string
+        }
+        Update: {
+          bot_token?: string | null
+          id?: number
+          updated_at?: string
         }
         Relationships: []
       }

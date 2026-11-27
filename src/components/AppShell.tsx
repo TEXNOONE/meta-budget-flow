@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { LayoutDashboard, Truck, ShoppingCart, Warehouse, Store, ScanBarcode, Moon, ClipboardCheck, Wallet, CalendarDays, PiggyBank, FileBarChart, UserCog, LogOut, Package, Boxes } from "lucide-react";
+import { LayoutDashboard, Truck, ShoppingCart, Warehouse, Store, ScanBarcode, Moon, ClipboardCheck, Wallet, CalendarDays, PiggyBank, FileBarChart, UserCog, LogOut, Package, Boxes, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BRAND } from "@/lib/brand";
 import { ROLE_LABELS, type Role } from "@/lib/erp";
@@ -22,6 +22,7 @@ export const NAV = [
   { to: "/investitsiya", label: "Investitsiya", icon: PiggyBank, roles: ["owner", "seo"] },
   { to: "/hisobot", label: "Oylik hisobot", icon: FileBarChart, roles: ["owner", "seo"] },
   { to: "/xodimlar", label: "Xodimlar va rollar", icon: UserCog, roles: ["owner"] },
+  { to: "/telegram", label: "Telegram sozlamalari", icon: Send, roles: ["owner"] },
 ] as const satisfies readonly { to: string; label: string; icon: unknown; roles: readonly Role[] }[];
 
 export type Me = { id: string; email: string | undefined; role: Role | null; branchId: string | null; isOwner: boolean; isMgr: boolean };

@@ -24,6 +24,7 @@ import { Route as AuthenticatedPosRouteImport } from './routes/_authenticated/po
 import { Route as AuthenticatedPulOqimiRouteImport } from './routes/_authenticated/pul-oqimi'
 import { Route as AuthenticatedTabelRouteImport } from './routes/_authenticated/tabel'
 import { Route as AuthenticatedTaminotchilarRouteImport } from './routes/_authenticated/taminotchilar'
+import { Route as AuthenticatedTelegramRouteImport } from './routes/_authenticated/telegram'
 import { Route as AuthenticatedTovarlarRouteImport } from './routes/_authenticated/tovarlar'
 import { Route as AuthenticatedXaridRouteImport } from './routes/_authenticated/xarid'
 import { Route as AuthenticatedXodimlarRouteImport } from './routes/_authenticated/xodimlar'
@@ -106,6 +107,11 @@ const AuthenticatedTaminotchilarRoute =
     path: '/taminotchilar',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedTelegramRoute = AuthenticatedTelegramRouteImport.update({
+  id: '/telegram',
+  path: '/telegram',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTovarlarRoute = AuthenticatedTovarlarRouteImport.update({
   id: '/tovarlar',
   path: '/tovarlar',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/pul-oqimi': typeof AuthenticatedPulOqimiRoute
   '/tabel': typeof AuthenticatedTabelRoute
   '/taminotchilar': typeof AuthenticatedTaminotchilarRoute
+  '/telegram': typeof AuthenticatedTelegramRoute
   '/tovarlar': typeof AuthenticatedTovarlarRoute
   '/xarid': typeof AuthenticatedXaridRoute
   '/xodimlar': typeof AuthenticatedXodimlarRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/pul-oqimi': typeof AuthenticatedPulOqimiRoute
   '/tabel': typeof AuthenticatedTabelRoute
   '/taminotchilar': typeof AuthenticatedTaminotchilarRoute
+  '/telegram': typeof AuthenticatedTelegramRoute
   '/tovarlar': typeof AuthenticatedTovarlarRoute
   '/xarid': typeof AuthenticatedXaridRoute
   '/xodimlar': typeof AuthenticatedXodimlarRoute
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/_authenticated/pul-oqimi': typeof AuthenticatedPulOqimiRoute
   '/_authenticated/tabel': typeof AuthenticatedTabelRoute
   '/_authenticated/taminotchilar': typeof AuthenticatedTaminotchilarRoute
+  '/_authenticated/telegram': typeof AuthenticatedTelegramRoute
   '/_authenticated/tovarlar': typeof AuthenticatedTovarlarRoute
   '/_authenticated/xarid': typeof AuthenticatedXaridRoute
   '/_authenticated/xodimlar': typeof AuthenticatedXodimlarRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/pul-oqimi'
     | '/tabel'
     | '/taminotchilar'
+    | '/telegram'
     | '/tovarlar'
     | '/xarid'
     | '/xodimlar'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/pul-oqimi'
     | '/tabel'
     | '/taminotchilar'
+    | '/telegram'
     | '/tovarlar'
     | '/xarid'
     | '/xodimlar'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pul-oqimi'
     | '/_authenticated/tabel'
     | '/_authenticated/taminotchilar'
+    | '/_authenticated/telegram'
     | '/_authenticated/tovarlar'
     | '/_authenticated/xarid'
     | '/_authenticated/xodimlar'
@@ -369,6 +381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTaminotchilarRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/telegram': {
+      id: '/_authenticated/telegram'
+      path: '/telegram'
+      fullPath: '/telegram'
+      preLoaderRoute: typeof AuthenticatedTelegramRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/tovarlar': {
       id: '/_authenticated/tovarlar'
       path: '/tovarlar'
@@ -412,6 +431,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPulOqimiRoute: typeof AuthenticatedPulOqimiRoute
   AuthenticatedTabelRoute: typeof AuthenticatedTabelRoute
   AuthenticatedTaminotchilarRoute: typeof AuthenticatedTaminotchilarRoute
+  AuthenticatedTelegramRoute: typeof AuthenticatedTelegramRoute
   AuthenticatedTovarlarRoute: typeof AuthenticatedTovarlarRoute
   AuthenticatedXaridRoute: typeof AuthenticatedXaridRoute
   AuthenticatedXodimlarRoute: typeof AuthenticatedXodimlarRoute
@@ -429,6 +449,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPulOqimiRoute: AuthenticatedPulOqimiRoute,
   AuthenticatedTabelRoute: AuthenticatedTabelRoute,
   AuthenticatedTaminotchilarRoute: AuthenticatedTaminotchilarRoute,
+  AuthenticatedTelegramRoute: AuthenticatedTelegramRoute,
   AuthenticatedTovarlarRoute: AuthenticatedTovarlarRoute,
   AuthenticatedXaridRoute: AuthenticatedXaridRoute,
   AuthenticatedXodimlarRoute: AuthenticatedXodimlarRoute,
