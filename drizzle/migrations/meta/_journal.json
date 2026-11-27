@@ -78,6 +78,13 @@
       "when": 1795800342788,
       "tag": "0010_telegram_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795800964574,
+      "tag": "0011_telegram_targets",
+      "breakpoints": true
     }
   ]
 }

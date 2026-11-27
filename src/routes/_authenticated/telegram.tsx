@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, EyeOff, Send } from "lucide-react";
+import { Eye, EyeOff, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { Panel, errMsg } from "@/components/erp";
-import { getTelegramSettings, saveTelegramChannel, saveTelegramToken, testTelegramChannel } from "@/lib/telegram.functions";
+import { addTelegramChannel, deleteTelegramChannel, getTelegramSettings, saveTelegramToken, testTelegramChannel } from "@/lib/telegram.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,20 +16,29 @@ export const Route = createFileRoute("/_authenticated/telegram")({
   component: Page,
 });
 
-function Row({ k, label, value }: { k: string; label: string; value: string }) {
+function Row({ k, label, items }: { k: string; label: string; items: { id: string; chat_id: string }[] }) {
   const qc = useQueryClient();
-  const [v, setV] = useState(value);
-  useEffect(() => setV(value), [value]);
-  const saveFn = useServerFn(saveTelegramChannel), testFn = useServerFn(testTelegramChannel);
-  const save = useMutation({ mutationFn: () => saveFn({ data: { key: k, chatId: v.trim() } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["tg-settings"] }); toast.success("Saqlandi"); }, onError: (e) => toast.error(errMsg(e)) });
-  const test = useMutation({ mutationFn: () => testFn({ data: { key: k } }), onSuccess: () => toast.success("Kanalga yuborildi"), onError: (e) => toast.error(errMsg(e)) });
+  const [v, setV] = useState("");
+  const addFn = useServerFn(addTelegramChannel), delFn = useServerFn(deleteTelegramChannel), testFn = useServerFn(testTelegramChannel);
+  const done = (msg: string) => { qc.invalidateQueries({ queryKey: ["tg-settings"] }); toast.success(msg); };
+  const add = useMutation({ mutationFn: () => addFn({ data: { key: k, chatId: v.trim() } }), onSuccess: () => { setV(""); done("Kanal qo'shildi"); }, onError: (e) => toast.error(errMsg(e)) });
+  const del = useMutation({ mutationFn: (id: string) => delFn({ data: { id } }), onSuccess: () => done("Kanal o'chirildi"), onError: (e) => toast.error(errMsg(e)) });
+  const test = useMutation({ mutationFn: (id: string) => testFn({ data: { id } }), onSuccess: () => toast.success("Kanalga yuborildi"), onError: (e) => toast.error(errMsg(e)) });
   return (
-    <div className="grid grid-cols-1 gap-2 border-t py-3 sm:grid-cols-[minmax(0,1fr)_16rem_auto] sm:items-center">
-      <p className="min-w-0 font-semibold">{label}</p>
-      <Input value={v} placeholder="-1001234567890 yoki @kanal" onChange={(e) => setV(e.target.value)} />
-      <div className="flex gap-2">
-        <Button size="sm" variant="ink" disabled={v === value || save.isPending} onClick={() => save.mutate()}>Saqlash</Button>
-        <Button size="sm" variant="outline" disabled={!value || test.isPending} onClick={() => test.mutate()}><Send /> Sinash</Button>
+    <div className="grid gap-2 border-t py-3">
+      <p className="font-semibold">{label}</p>
+      {items.map((c) => (
+        <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/50 px-3 py-1.5">
+          <span className="min-w-0 truncate font-mono text-sm">{c.chat_id}</span>
+          <div className="flex shrink-0 gap-1">
+            <Button size="sm" variant="outline" disabled={test.isPending} onClick={() => test.mutate(c.id)}><Send /> Sinash</Button>
+            <Button size="icon" variant="ghost" aria-label="Kanalni o'chirish" disabled={del.isPending} onClick={() => confirm(`${c.chat_id} kanali o'chirilsinmi?`) && del.mutate(c.id)}><Trash2 /></Button>
+          </div>
+        </div>
+      ))}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+        <Input value={v} placeholder="-1001234567890 yoki @kanal" onChange={(e) => setV(e.target.value)} />
+        <Button size="sm" variant="ink" disabled={!v.trim() || add.isPending} onClick={() => add.mutate()}><Plus /> Qo'shish</Button>
       </div>
     </div>
   );
@@ -57,13 +66,13 @@ function Page() {
           </div>
         </Panel>
         <Panel title="Bo'limlar bo'yicha kanallar">
-          <p className="text-sm text-muted-foreground">Botni kanal yoki guruhga admin qilib qo'shing, so'ng kanal ID sini kiriting. "Sinash" shu bo'limning hozirgi hisobotini kanalga yuboradi.</p>
-          {d?.sections.map((s) => <Row key={s.key} k={s.key} label={s.label} value={d.channels[s.key] ?? ""} />)}
+          <p className="text-sm text-muted-foreground">Botni kanal yoki guruhga admin qilib qo'shing, so'ng kanal ID sini kiriting. Har bir bo'limga bir nechta kanal qo'shish yoki o'chirish mumkin. "Sinash" shu bo'limning hozirgi hisobotini kanalga yuboradi.</p>
+          {d?.sections.map((s) => <Row key={s.key} k={s.key} label={s.label} items={d.channels[s.key] ?? []} />)}
         </Panel>
         <Panel title="Filiallar kanallari">
           <p className="text-sm text-muted-foreground">Har bir filialning kun yakuni hisoboti shu kanalga boradi. Yangi filial qo'shilsa, shu yerda avtomatik chiqadi.</p>
           {d?.branches.length === 0 && <p className="py-3 text-sm">Hali filial yo'q.</p>}
-          {d?.branches.map((b) => <Row key={b.key} k={b.key} label={b.label} value={d.channels[b.key] ?? ""} />)}
+          {d?.branches.map((b) => <Row key={b.key} k={b.key} label={b.label} items={d.channels[b.key] ?? []} />)}
         </Panel>
       </div>
     </AppShell>

@@ -24,14 +24,14 @@ export const getTelegramSettings = createServerFn({ method: "GET" })
     const { SECTIONS, getToken, tg } = await import("./telegram.server");
     const [{ data: st }, { data: ch }, { data: br }] = await Promise.all([
       supabaseAdmin.from("telegram_settings").select("bot_token").eq("id", 1).maybeSingle(),
-      supabaseAdmin.from("telegram_channels").select("key,chat_id"),
+      supabaseAdmin.from("telegram_targets").select("id,key,chat_id").order("created_at"),
       supabaseAdmin.from("branches").select("id,name,is_central").order("created_at"),
     ]);
     let bot: string | null = null;
     try { const r = await tg("getMe", {}, await getToken()); bot = r.ok ? `@${r.result?.username}` : null; } catch { bot = null; }
     return {
       bot, customToken: !!st?.bot_token,
-      channels: Object.fromEntries((ch ?? []).map((c) => [c.key, c.chat_id])) as Record<string, string>,
+      channels: (ch ?? []).reduce<Record<string, { id: string; chat_id: string }[]>>((a, c) => { (a[c.key] ??= []).push({ id: c.id, chat_id: c.chat_id }); return a; }, {}),
       sections: SECTIONS,
       branches: (br ?? []).filter((b) => !b.is_central).map((b) => ({ key: `branch:${b.id}`, label: b.name })),
     };
@@ -52,23 +52,33 @@ export const saveTelegramToken = createServerFn({ method: "POST" })
     return { bot: `@${me.result?.username}` };
   });
 
-export const saveTelegramChannel = createServerFn({ method: "POST" })
+export const addTelegramChannel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ key: z.string().max(60).regex(/^(branch:[0-9a-f-]{36}|[a-z_]+)$/), chatId: z.string().trim().max(64).regex(/^(-?\d+|@[\w]{4,})?$/, "Kanal ID -100… yoki @kanal ko'rinishida bo'lsin") }).parse(d))
+  .inputValidator((d) => z.object({ key: z.string().max(60).regex(/^(branch:[0-9a-f-]{36}|[a-z_]+)$/), chatId: z.string().trim().max(64).regex(/^(-?\d+|@\w{4,})$/, "Kanal ID -100… yoki @kanal ko'rinishida bo'lsin") }).parse(d))
   .handler(async ({ data, context }) => {
     await assertOwner(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if (!data.chatId) await supabaseAdmin.from("telegram_channels").delete().eq("key", data.key);
-    else await supabaseAdmin.from("telegram_channels").upsert({ key: data.key, chat_id: data.chatId, updated_at: new Date().toISOString() });
+    const { error } = await supabaseAdmin.from("telegram_targets").insert({ key: data.key, chat_id: data.chatId });
+    if (error) throw new Error(error.code === "23505" ? "Bu kanal allaqachon qo'shilgan" : "Saqlab bo'lmadi");
+    return { ok: true };
+  });
+
+export const deleteTelegramChannel = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertOwner(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("telegram_targets").delete().eq("id", data.id);
     return { ok: true };
   });
 
 export const testTelegramChannel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ key: z.string().max(60) }).parse(d))
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertOwner(context);
     const { sendSectionNow } = await import("./telegram.server");
-    await sendSectionNow(data.key);
+    await sendSectionNow(data.id);
     return { ok: true };
   });

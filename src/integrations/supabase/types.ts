@@ -1018,6 +1018,27 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_targets: {
+        Row: {
+          chat_id: string
+          created_at: string
+          id: string
+          key: string
+        }
+        Insert: {
+          chat_id: string
+          created_at?: string
+          id?: string
+          key: string
+        }
+        Update: {
+          chat_id?: string
+          created_at?: string
+          id?: string
+          key?: string
+        }
+        Relationships: []
+      }
       timesheets: {
         Row: {
           bonus: number

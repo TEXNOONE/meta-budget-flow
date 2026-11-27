@@ -228,7 +228,7 @@ export async function notifyShiftClosed(shiftId: string, closerId: string) {
   const expected = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
   const diff = Number(s.closing_cash ?? 0) - expected;
   const text = `🔒 <b>Kun yakunlandi — ${names.get(s.branch_id) ?? ""}</b>\n${String(s.closed_at).slice(0, 10)}\n\nSavdo: <b>${so(total)}</b> (${s.sales_count} ta chek)\nNaqd: ${so(Number(s.cash_sales))}\nKarta: ${so(Number(s.card_sales))}\nChiqim: ${so(Number(s.cash_out))}\n\nKassa qoldig'i: <b>${so(Number(s.closing_cash ?? 0))}</b>\nKutilgan: ${so(expected)}${Math.abs(diff) >= 1 ? `\n${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}` : ""}`;
-  const { data: ch } = await supabaseAdmin.from("telegram_channels").select("chat_id").in("key", [`branch:${s.branch_id}`, "kun_yakuni"]);
+  const { data: ch } = await supabaseAdmin.from("telegram_targets").select("chat_id").in("key", [`branch:${s.branch_id}`, "kun_yakuni"]);
   await Promise.all([
     ...(links ?? []).filter((l) => ok.has(l.user_id)).map((l) => send(l.chat_id, text)),
     ...[...new Set((ch ?? []).map((c) => c.chat_id))].map((id) => send(id, text)),
@@ -245,9 +245,10 @@ const OWNER_VIEW: Me = { userId: "", name: "", role: "owner", branchId: null };
 const SECTION_FN: Record<string, (me: Me) => Promise<string>> = {
   today: todaySales, month: monthReport, cash: cashReport, branches: branchCash, purchases: purchasesReport, payroll: payrollReport, stock: stockReport,
 };
-export async function sendSectionNow(key: string) {
-  const { data } = await supabaseAdmin.from("telegram_channels").select("chat_id").eq("key", key).maybeSingle();
-  if (!data) throw new Error("Bu bo'lim uchun kanal ID kiritilmagan");
+export async function sendSectionNow(targetId: string) {
+  const { data } = await supabaseAdmin.from("telegram_targets").select("key,chat_id").eq("id", targetId).maybeSingle();
+  if (!data) throw new Error("Kanal topilmadi");
+  const key = data.key;
   const fn = SECTION_FN[key] ?? (key.startsWith("branch:") || key === "kun_yakuni" ? async () => "✅ MTG: bu kanalga kun yakuni hisobotlari yuboriladi." : null);
   if (!fn) throw new Error("Noma'lum bo'lim");
   const r = await send(data.chat_id, await fn(OWNER_VIEW));
