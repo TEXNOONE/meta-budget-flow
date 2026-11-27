@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyEvent } from "@/lib/telegram.functions";
 import { AppShell, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, LinesEditor, Panel, Table, errMsg, useBranches, useStock, validLines, type Line } from "@/components/erp";
@@ -20,6 +22,7 @@ export const Route = createFileRoute("/_authenticated/ombor")({
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
+  const notify = useServerFn(notifyEvent);
   const branches = useBranches();
   const central = (branches.data ?? []).find((b) => b.is_central);
   const stock = useStock(central?.id ?? "");
@@ -35,8 +38,9 @@ function Page() {
       if (!central) throw new Error("Markaziy ombor topilmadi");
       if (!to) throw new Error("Filialni tanlang");
       if (!items.length) throw new Error("Tovar kiriting");
-      const { error } = await supabase.rpc("make_transfer", { _from: central.id, _to: to, _items: items.map((l) => ({ product_id: l.product_id, qty: Number(l.qty) })), _note: note || "" });
+      const { data: tid, error } = await supabase.rpc("make_transfer", { _from: central.id, _to: to, _items: items.map((l) => ({ product_id: l.product_id, qty: Number(l.qty) })), _note: note || "" });
       if (error) throw error;
+      if (tid) notify({ data: { kind: "transfer", id: tid } }).catch(() => {});
     },
     onSuccess: () => { qc.invalidateQueries(); setOpen(false); setLines([{ product_id: "", qty: "", price: "" }]); toast.success("Filialga jo'natildi"); },
     onError: (e) => toast.error(errMsg(e)),

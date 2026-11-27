@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyEvent } from "@/lib/telegram.functions";
 import { AppShell, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { CURRENCIES, LinesEditor, Pick, Table, errMsg, useRate, validLines, type Line } from "@/components/erp";
@@ -20,6 +22,7 @@ export const Route = createFileRoute("/_authenticated/xarid")({
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
+  const notify = useServerFn(notifyEvent);
   const rate = useRate().data ?? 12800;
   const suppliers = useQuery({ queryKey: ["supplier-names"], enabled: !!me?.isMgr, queryFn: async () => (await supabase.rpc("supplier_names")).data ?? [] });
   const list = useQuery({ queryKey: ["purchases"], enabled: !!me?.isMgr, queryFn: async () => (await supabase.from("purchases").select("*, purchase_items(qty, price, products(name))").order("created_at", { ascending: false })).data ?? [] });
@@ -37,6 +40,7 @@ function Page() {
       if (e2) throw e2;
       const { error: e3 } = await supabase.rpc("post_purchase", { _id: p.id });
       if (e3) throw e3;
+      notify({ data: { kind: "purchase", id: p.id } }).catch(() => {});
     },
     onSuccess: () => { qc.invalidateQueries(); setOpen(false); setLines([{ product_id: "", qty: "", price: "" }]); toast.success("Xarid markaziy omborga kirim qilindi"); },
     onError: (e) => toast.error(errMsg(e)),

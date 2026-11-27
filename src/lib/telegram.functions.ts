@@ -11,6 +11,15 @@ export const notifyShiftClosed = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const notifyEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ kind: z.enum(["sale", "purchase", "cash_doc", "transfer", "inventory"]), id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { sendEventPdf } = await import("./telegram-events.server");
+    try { await sendEventPdf(data.kind, data.id, context.userId); } catch (e) { console.error("telegram event", e); }
+    return { ok: true };
+  });
+
 async function assertOwner(ctx: { supabase: any; userId: string }) {
   const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "super_admin" });
   if (!data) throw new Error("Ruxsat yo'q");

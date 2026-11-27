@@ -301,6 +301,8 @@ export async function notifyShiftClosed(shiftId: string, closerId: string) {
     ...(links ?? []).filter((l) => ok.has(l.user_id)).map((l) => send(l.chat_id, text)),
     ...[...new Set((ch ?? []).map((c) => c.chat_id))].map((id) => send(id, text)),
   ]);
+  const { sendEventPdf } = await import("./telegram-events.server");
+  await sendEventPdf("shift", shiftId, null);
 }
 
 /** Report types a Telegram section can carry; "kun_yakuni" is pushed automatically on shift close, null = custom text only. */
@@ -309,7 +311,7 @@ export const REPORTS: { value: string; label: string }[] = [
   { value: "cash", label: "Kassa balansi" }, { value: "branches", label: "Filial kassalari" }, { value: "purchases", label: "Xarid hujjatlari" },
   { value: "payroll", label: "Ish haqi tabeli" }, { value: "stock", label: "Ombor qoldig'i" },
   { value: "expenses", label: "Bugungi chiqimlar" }, { value: "advances", label: "Avanslar (berilgan pul)" }, { value: "owed", label: "Haqdorlik" },
-  { value: "debts", label: "Qarzdorlik" }, { value: "branch_stock", label: "Filiallardagi tovar qoldig'i" },
+  { value: "debts", label: "Qarzdorlik" }, { value: "daily_pdf", label: "Kunlik PDF hisobot (har kuni 8:30)" }, { value: "branch_stock", label: "Filiallardagi tovar qoldig'i" },
 ];
 const OWNER_VIEW: Me = { userId: "", name: "", role: "owner", branchId: null };
 const SECTION_FN: Record<string, (me: Me) => Promise<string>> = {

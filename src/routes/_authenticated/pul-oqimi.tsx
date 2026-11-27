@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyEvent } from "@/lib/telegram.functions";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, CURRENCIES, Panel, Pick, Table, errMsg, useBranches, useRate } from "@/components/erp";
@@ -21,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/pul-oqimi")({
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
+  const notify = useServerFn(notifyEvent);
   const rate = useRate().data ?? 12800;
   const branches = useBranches();
   const isBranch = me?.role === "cashier" || me?.role === "branch_manager";
@@ -36,8 +39,9 @@ function Page() {
       if (!(amount > 0)) throw new Error("Summani kiriting");
       const pay = f.category === "ish haqi";
       if (pay && !f.employee) throw new Error("Kimga berilganini tanlang");
-      const { error } = await supabase.from("cash_docs").insert({ employee_id: pay ? f.employee : null, kind: f.kind, category: f.category, currency: f.currency, amount, branch_id: isBranch ? me?.branchId ?? null : f.branch || null, date: f.date, note: f.note || null });
+      const { data: doc, error } = await supabase.from("cash_docs").insert({ employee_id: pay ? f.employee : null, kind: f.kind, category: f.category, currency: f.currency, amount, branch_id: isBranch ? me?.branchId ?? null : f.branch || null, date: f.date, note: f.note || null }).select("id").single();
       if (error) throw error;
+      notify({ data: { kind: "cash_doc", id: doc.id } }).catch(() => {});
     },
     onSuccess: () => { qc.invalidateQueries(); setOpen(false); toast.success("Hujjat saqlandi"); },
     onError: (e) => toast.error(errMsg(e)),

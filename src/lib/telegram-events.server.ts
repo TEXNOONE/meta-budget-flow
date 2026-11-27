@@ -1,0 +1,229 @@
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { getToken } from "./telegram.server";
+
+// ---------- helpers ----------
+const fmt = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/[\s,\u00a0\u202f]/g, " ");
+const so = (n: number) => `${fmt(n)} so'm`;
+const money = (n: number, cur: string) => (cur === "USD" ? `$${fmt(n)}` : so(n));
+const TZ = 5 * 3600e3;
+export const tashkentDate = (offsetDays = 0) => new Date(Date.now() + TZ + offsetDays * 86400e3).toISOString().slice(0, 10);
+const dayBounds = (d: string) => ({ start: new Date(`${d}T00:00:00+05:00`).toISOString(), end: new Date(new Date(`${d}T00:00:00+05:00`).getTime() + 86400e3).toISOString() });
+const timeStr = (iso: string) => new Date(new Date(iso).getTime() + TZ).toISOString().replace("T", " ").slice(0, 16);
+
+/** pdf-lib standard fonts are Latin-1 only: normalise Uzbek apostrophes and drop what they cannot draw. */
+const clean = (s: string) => s.replace(/[ʻʼ‘’`´]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, "-").replace(/[^\x20-\xff]/g, "");
+
+type Line = string | { h: string } | { b: string };
+export async function buildPdf(title: string, subtitle: string, lines: Line[]) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const W = 595, H = 842, M = 44, orange = rgb(1, 0.416, 0.102), ink = rgb(0.11, 0.11, 0.11), grey = rgb(0.45, 0.45, 0.45);
+  let page = doc.addPage([W, H]), y = H - M;
+  const header = () => {
+    page.drawRectangle({ x: 0, y: H - 6, width: W, height: 6, color: orange });
+    page.drawText("MTG", { x: M, y: H - M, size: 11, font: bold, color: orange });
+  };
+  const ensure = (h: number) => { if (y - h < M) { page = doc.addPage([W, H]); header(); y = H - M - 24; } };
+  header(); y -= 28;
+  page.drawText(clean(title), { x: M, y, size: 20, font: bold, color: ink }); y -= 18;
+  page.drawText(clean(subtitle), { x: M, y, size: 10, font, color: grey }); y -= 22;
+  const wrap = (t: string, f: typeof font, size: number) => {
+    const out: string[] = []; let cur = "";
+    for (const w of clean(t).split(" ")) { const n = cur ? `${cur} ${w}` : w; if (f.widthOfTextAtSize(n, size) > W - 2 * M && cur) { out.push(cur); cur = w; } else cur = n; }
+    out.push(cur); return out;
+  };
+  for (const l of lines) {
+    if (typeof l === "string") { for (const t of wrap(l, font, 10.5)) { ensure(15); page.drawText(t, { x: M, y, size: 10.5, font, color: ink }); y -= 15; } }
+    else if ("h" in l) { ensure(34); y -= 8; page.drawText(clean(l.h), { x: M, y, size: 13, font: bold, color: ink }); y -= 6; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: orange }); y -= 16; }
+    else { for (const t of wrap(l.b, bold, 11)) { ensure(16); page.drawText(t, { x: M, y, size: 11, font: bold, color: ink }); y -= 16; } }
+  }
+  const pages = doc.getPages();
+  pages.forEach((p, i) => p.drawText(`${i + 1} / ${pages.length}  -  ${timeStr(new Date().toISOString())}`, { x: M, y: 24, size: 8, font, color: grey }));
+  return doc.save();
+}
+
+const target = (t: string) => { const m = /^(-?\d+)_(\d+)$/.exec(t); return m ? { chat_id: m[1]!, thread: m[2] } : { chat_id: t, thread: undefined }; };
+async function tgForm(method: string, form: FormData) {
+  const r = await fetch(`https://api.telegram.org/bot${await getToken()}/${method}`, { method: "POST", body: form });
+  const j = (await r.json().catch(() => ({}))) as { ok?: boolean; description?: string };
+  if (!j.ok) console.error(`Telegram ${method} failed [${r.status}]: ${j.description}`);
+  return j;
+}
+export async function sendPdf(chat: string, bytes: Uint8Array, filename: string, caption: string) {
+  const t = target(chat), f = new FormData();
+  f.set("chat_id", t.chat_id); if (t.thread) f.set("message_thread_id", t.thread);
+  f.set("caption", caption.slice(0, 1000)); f.set("parse_mode", "HTML");
+  f.set("document", new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" }), filename);
+  return tgForm("sendDocument", f);
+}
+async function sendPhotos(chat: string, photos: Blob[], caption: string) {
+  const t = target(chat), f = new FormData();
+  f.set("chat_id", t.chat_id); if (t.thread) f.set("message_thread_id", t.thread);
+  if (photos.length === 0) { f.set("text", caption); f.set("parse_mode", "HTML"); return tgForm("sendMessage", f); }
+  if (photos.length === 1) { f.set("photo", photos[0]!, "p.jpg"); f.set("caption", caption); f.set("parse_mode", "HTML"); return tgForm("sendPhoto", f); }
+  f.set("media", JSON.stringify(photos.map((_, i) => ({ type: "photo", media: `attach://p${i}`, ...(i === 0 ? { caption, parse_mode: "HTML" } : {}) }))));
+  photos.forEach((p, i) => f.set(`p${i}`, p, `p${i}.jpg`));
+  return tgForm("sendMediaGroup", f);
+}
+
+/** All channel IDs for sections whose report type is in `reports`, plus extra raw keys (e.g. branch:<id>). */
+async function channelsFor(reports: string[], extraKeys: string[] = []) {
+  const { data: secs } = await supabaseAdmin.from("telegram_sections").select("key").in("report", reports);
+  const keys = [...(secs ?? []).map((s) => s.key), ...extraKeys];
+  if (!keys.length) return [];
+  const { data } = await supabaseAdmin.from("telegram_targets").select("chat_id").in("key", keys);
+  return [...new Set((data ?? []).map((c) => c.chat_id))];
+}
+async function branchNames() {
+  const { data } = await supabaseAdmin.from("branches").select("id,name");
+  return new Map((data ?? []).map((b) => [b.id, b.name]));
+}
+
+// ---------- real-time event PDFs ----------
+export type EventKind = "sale" | "purchase" | "cash_doc" | "transfer" | "inventory" | "shift";
+type Built = { title: string; reports: string[]; extra?: string[]; lines: Line[]; caption: string; createdBy: string | null; createdAt: string };
+
+async function buildEvent(kind: EventKind, id: string): Promise<Built | null> {
+  const names = await branchNames();
+  if (kind === "sale") {
+    const { data: s } = await supabaseAdmin.from("sales").select("*, sale_items(qty,price_uzs,products(name,unit))").eq("id", id).maybeSingle();
+    if (!s) return null;
+    const br = names.get(s.branch_id) ?? "";
+    return { title: "Savdo cheki", reports: ["today"], createdBy: s.created_by, createdAt: s.created_at, caption: `🧾 <b>Yangi savdo</b> — ${br}\n${so(Number(s.total_uzs))} (${s.payment === "card" ? "karta" : "naqd"})`,
+      lines: [{ h: `Filial: ${br}` }, ...s.sale_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""} x ${so(Number(i.price_uzs))} = ${so(Number(i.qty) * Number(i.price_uzs))}`), { b: `Jami: ${so(Number(s.total_uzs))}` }, `To'lov: ${s.payment === "card" ? "Karta" : "Naqd"}`] };
+  }
+  if (kind === "purchase") {
+    const { data: p } = await supabaseAdmin.from("purchases").select("*, purchase_items(qty,price,products(name,unit))").eq("id", id).maybeSingle();
+    if (!p) return null;
+    const { data: sup } = p.supplier_id ? await supabaseAdmin.from("suppliers").select("name").eq("id", p.supplier_id).maybeSingle() : { data: null };
+    return { title: "Xarid hujjati", reports: ["purchases"], createdBy: p.created_by, createdAt: p.created_at, caption: `📥 <b>Yangi xarid</b> — ${sup?.name ?? ""}\n${money(Number(p.total), p.currency)}`,
+      lines: [{ h: `Ta'minotchi: ${sup?.name ?? "-"}` }, `Sana: ${p.date}   Valyuta: ${p.currency}   Kurs: ${fmt(Number(p.rate))}`, ...(p.note ? [`Izoh: ${p.note}`] : []), { h: "Tovarlar" },
+        ...p.purchase_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""} x ${money(Number(i.price), p.currency)} = ${money(Number(i.qty) * Number(i.price), p.currency)}`), { b: `Jami: ${money(Number(p.total), p.currency)}` }, "Tovarlar markaziy omborga kirim qilindi."] };
+  }
+  if (kind === "cash_doc") {
+    const { data: d } = await supabaseAdmin.from("cash_docs").select("*, employees(name)").eq("id", id).maybeSingle();
+    if (!d) return null;
+    const pay = d.category === "ish haqi", out = d.kind === "out";
+    return { title: out ? "Chiqim hujjati" : "Kirim hujjati", reports: out ? (pay ? ["advances", "payroll"] : ["expenses"]) : ["cash"], createdBy: d.created_by, createdAt: d.created_at,
+      caption: `${out ? "💸 <b>Chiqim</b>" : "💰 <b>Kirim</b>"} — ${d.category}\n${money(Number(d.amount), d.currency)}${d.employees?.name ? `\n${d.employees.name}` : ""}`,
+      lines: [{ h: d.category }, `Sana: ${d.date}`, ...(d.branch_id ? [`Filial: ${names.get(d.branch_id) ?? ""}`] : []), ...(d.employees?.name ? [`Xodim: ${d.employees.name}`] : []), ...(d.note ? [`Izoh: ${d.note}`] : []), { b: `Summa: ${money(Number(d.amount), d.currency)}` }] };
+  }
+  if (kind === "transfer") {
+    const { data: t } = await supabaseAdmin.from("transfers").select("*, transfer_items(qty,products(name,unit))").eq("id", id).maybeSingle();
+    if (!t) return null;
+    return { title: "Filialga jo'natma", reports: ["stock", "branch_stock"], extra: [`branch:${t.to_branch}`], createdBy: t.created_by, createdAt: t.created_at,
+      caption: `🚚 <b>Jo'natma</b>: ${names.get(t.from_branch)} → ${names.get(t.to_branch)}\n${t.transfer_items.length} xil tovar`,
+      lines: [{ h: `${names.get(t.from_branch)} -> ${names.get(t.to_branch)}` }, `Sana: ${t.date}`, ...(t.note ? [`Izoh: ${t.note}`] : []), { h: "Tovarlar" }, ...t.transfer_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""}`)] };
+  }
+  if (kind === "inventory") {
+    const { data: v } = await supabaseAdmin.from("inventories").select("*, inventory_items(system_qty,counted_qty,products(name,unit))").eq("id", id).maybeSingle();
+    if (!v) return null;
+    const diff = v.inventory_items.filter((i) => Number(i.counted_qty) !== Number(i.system_qty));
+    return { title: "Inventarizatsiya", reports: ["stock", "branch_stock"], createdBy: v.created_by, createdAt: v.created_at,
+      caption: `📋 <b>Inventarizatsiya</b> — ${names.get(v.branch_id)}\n${v.inventory_items.length} ta tovar sanaldi, ${diff.length} tasida farq`,
+      lines: [{ h: `Filial: ${names.get(v.branch_id)}` }, `Sana: ${v.date}`, { h: "Sanoq natijasi" }, ...v.inventory_items.map((i) => { const d = Number(i.counted_qty) - Number(i.system_qty); return `${i.products?.name}: tizimda ${fmt(Number(i.system_qty))}, sanaldi ${fmt(Number(i.counted_qty))}${d ? ` (farq ${d > 0 ? "+" : ""}${fmt(d)})` : ""}`; })] };
+  }
+  const { data: s } = await supabaseAdmin.from("cash_shifts").select("*").eq("id", id).maybeSingle();
+  if (!s || s.status !== "closed" || !s.closed_at) return null;
+  const exp = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out), diff = Number(s.closing_cash ?? 0) - exp;
+  return { title: "Kun yakuni", reports: ["kun_yakuni"], extra: [`branch:${s.branch_id}`], createdBy: null, createdAt: s.closed_at, caption: `🔒 <b>Kun yakuni</b> — ${names.get(s.branch_id)} (PDF)`,
+    lines: [{ h: `Filial: ${names.get(s.branch_id)}` }, `Ochildi: ${timeStr(s.opened_at)}   Yopildi: ${timeStr(s.closed_at)}`, `Cheklar: ${s.sales_count}`, `Naqd sotuv: ${so(Number(s.cash_sales))}`, `Karta sotuv: ${so(Number(s.card_sales))}`,
+      { b: `Jami savdo: ${so(Number(s.cash_sales) + Number(s.card_sales))}` }, `Boshlang'ich naqd: ${so(Number(s.opening_cash))}`, `Chiqim: ${so(Number(s.cash_out))}`, `Kutilgan naqd: ${so(exp)}`, { b: `Kassadagi haqiqiy qoldiq: ${so(Number(s.closing_cash ?? 0))}` }, ...(Math.abs(diff) >= 1 ? [`${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}`] : [])] };
+}
+
+/** Sends the PDF of a just-made action to the channels of matching sections. Only the author (or the system) may trigger it, and only within 15 min. */
+export async function sendEventPdf(kind: EventKind, id: string, callerId: string | null) {
+  const e = await buildEvent(kind, id);
+  if (!e) return;
+  if (Date.now() - new Date(e.createdAt).getTime() > 15 * 60e3) return;
+  if (callerId && e.createdBy && e.createdBy !== callerId) return;
+  const chats = await channelsFor(e.reports, e.extra);
+  if (!chats.length) return;
+  const pdf = await buildPdf(e.title, timeStr(e.createdAt), e.lines);
+  const file = `${e.title.replace(/[^A-Za-z0-9]+/g, "_")}_${e.createdAt.slice(0, 10)}.pdf`;
+  await Promise.all(chats.map((c) => sendPdf(c, pdf, file, e.caption)));
+}
+
+// ---------- daily PDF at 8:30 ----------
+export async function dailyReportPdf(date: string) {
+  const { start, end } = dayBounds(date);
+  const [names, { data: sales }, { data: docs }, { data: purch }, { data: shifts }, { data: rateRow }] = await Promise.all([
+    branchNames(),
+    supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", start).lt("created_at", end),
+    supabaseAdmin.from("cash_docs").select("kind,category,currency,amount,branch_id,note,employees(name)").eq("date", date),
+    supabaseAdmin.from("purchases").select("total,currency,supplier_id").eq("date", date),
+    supabaseAdmin.from("cash_shifts").select("*").gte("closed_at", start).lt("closed_at", end),
+    supabaseAdmin.from("exchange_rates").select("rate").order("date", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const r = Number(rateRow?.rate ?? 12800), uzs = (a: number, c: string) => (c === "USD" ? a * r : a);
+  const ids = (sales ?? []).map((s) => s.id);
+  const [{ data: items }, { data: costs }] = ids.length
+    ? await Promise.all([supabaseAdmin.from("sale_items").select("qty,price_uzs,products(name,unit)").in("sale_id", ids.slice(0, 800)), supabaseAdmin.from("sale_costs").select("cogs_uzs").in("sale_id", ids.slice(0, 800))])
+    : [{ data: [] }, { data: [] }] as const;
+  const by = new Map<string, { cash: number; card: number; n: number }>();
+  for (const s of sales ?? []) { const v = by.get(s.branch_id) ?? { cash: 0, card: 0, n: 0 }; v[s.payment === "card" ? "card" : "cash"] += Number(s.total_uzs); v.n++; by.set(s.branch_id, v); }
+  const total = (sales ?? []).reduce((a, s) => a + Number(s.total_uzs), 0);
+  const cogs = (costs ?? []).reduce((a, c) => a + Number(c.cogs_uzs), 0);
+  const top = new Map<string, { q: number; s: number; u: string }>();
+  for (const i of items ?? []) { const k = i.products?.name ?? "-"; const v = top.get(k) ?? { q: 0, s: 0, u: i.products?.unit ?? "" }; v.q += Number(i.qty); v.s += Number(i.qty) * Number(i.price_uzs); top.set(k, v); }
+  const out = (docs ?? []).filter((d) => d.kind === "out"), inn = (docs ?? []).filter((d) => d.kind === "in");
+  const outSum = out.reduce((a, d) => a + uzs(Number(d.amount), d.currency), 0);
+  const lines: Line[] = [
+    { h: "Umumiy" }, `Savdo: ${so(total)} (${sales?.length ?? 0} ta chek)`, ...(sales?.length ? [`O'rtacha chek: ${so(total / sales.length)}`] : []),
+    `Yalpi foyda: ${so(total - cogs)}${total ? ` (marja ${Math.round(((total - cogs) / total) * 100)}%)` : ""}`, `Chiqimlar: ${so(outSum)}`, { b: `Kun natijasi: ${so(total - cogs - outSum)}` },
+    { h: "Filiallar bo'yicha" }, ...([...by].map(([b, v]) => `${names.get(b)}: ${so(v.cash + v.card)} (${v.n} chek) - naqd ${so(v.cash)}, karta ${so(v.card)}`)), ...(by.size ? [] : ["Savdo bo'lmadi."]),
+    { h: "Eng ko'p sotilgan tovarlar" }, ...[...top].sort((a, b) => b[1].s - a[1].s).slice(0, 10).map(([k, v], i) => `${i + 1}. ${k} - ${fmt(v.q)} ${v.u}, ${so(v.s)}`),
+    { h: "Kassa yakunlari" }, ...(shifts ?? []).map((s) => { const exp = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out), d = Number(s.closing_cash ?? 0) - exp; return `${names.get(s.branch_id)}: qoldiq ${so(Number(s.closing_cash ?? 0))}, kutilgan ${so(exp)}${Math.abs(d) >= 1 ? `, ${d > 0 ? "ortiqcha" : "kamomad"} ${so(Math.abs(d))}` : ""}`; }), ...(shifts?.length ? [] : ["Yopilgan smena yo'q."]),
+    { h: "Chiqimlar" }, ...out.map((d) => `${d.category}${d.employees?.name ? ` (${d.employees.name})` : ""}${d.branch_id ? ` - ${names.get(d.branch_id)}` : ""}: ${money(Number(d.amount), d.currency)}${d.note ? ` - ${d.note}` : ""}`), ...(out.length ? [] : ["Chiqim yo'q."]),
+    { h: "Kirimlar" }, ...inn.map((d) => `${d.category}: ${money(Number(d.amount), d.currency)}${d.note ? ` - ${d.note}` : ""}`), ...(inn.length ? [] : ["Kirim yo'q."]),
+    { h: "Xaridlar" }, `${purch?.length ?? 0} ta hujjat, jami ${so((purch ?? []).reduce((a, p) => a + uzs(Number(p.total), p.currency), 0))}`,
+  ];
+  return { pdf: await buildPdf("Kunlik hisobot", date, lines), caption: `📊 <b>Kunlik hisobot</b> — ${date}\nSavdo: ${so(total)}, chiqim: ${so(outSum)}` };
+}
+
+export async function sendDailyReport() {
+  const date = tashkentDate(-1);
+  const { pdf, caption } = await dailyReportPdf(date);
+  const [chats, { data: links }, { data: owners }, { data: seos }] = await Promise.all([
+    channelsFor(["today", "daily_pdf"]), supabaseAdmin.from("telegram_links").select("chat_id,user_id"),
+    supabaseAdmin.from("user_roles").select("user_id").eq("role", "super_admin"), supabaseAdmin.from("staff").select("user_id").eq("role", "seo"),
+  ]);
+  const ok = new Set([...(owners ?? []), ...(seos ?? [])].map((x) => x.user_id));
+  const targets = [...chats, ...(links ?? []).filter((l) => ok.has(l.user_id)).map((l) => String(l.chat_id))];
+  await Promise.all([...new Set(targets)].map((c) => sendPdf(c, pdf, `Kunlik_hisobot_${date}.pdf`, caption)));
+  return targets.length;
+}
+
+// ---------- daily product showcase for branch channels ----------
+const TEMPLATES: ((p: { name: string; brand: string; price: string; desc: string; branch: string; phone: string }) => string)[] = [
+  (p) => `🔥 <b>${p.name}</b>${p.brand}\n\n${p.desc}💰 Narxi: <b>${p.price}</b>\n\n📍 ${p.branch}${p.phone}`,
+  (p) => `✨ Bugungi tavsiya!\n\n🛍 <b>${p.name}</b>${p.brand}\n${p.desc}\n💵 Atigi <b>${p.price}</b>\n\n🏪 ${p.branch} filialida sotuvda bor${p.phone}`,
+  (p) => `📢 <b>${p.name}</b> do'konimizda!${p.brand}\n\n${p.desc}🏷 Sotuv narxi: <b>${p.price}</b>\n\nKeling, ko'ring, xarid qiling 👇\n📍 ${p.branch}${p.phone}`,
+  (p) => `⭐️ Haftaning tanlovi\n\n<b>${p.name}</b>${p.brand}\n\n${p.desc}✅ Narx: <b>${p.price}</b>\n✅ Hozir mavjud\n\n🏬 ${p.branch}${p.phone}`,
+  (p) => `🛒 Yangi kun — yangi xarid!\n\n<b>${p.name}</b>${p.brand}\n${p.desc}\n💸 <b>${p.price}</b>\n\n📌 Manzil: ${p.branch}${p.phone}`,
+];
+const dayNo = () => Math.floor((Date.now() + TZ) / 86400e3);
+
+export async function sendBranchShowcase() {
+  const { data: branches } = await supabaseAdmin.from("branches").select("id,name,phone").eq("is_central", false);
+  let sent = 0;
+  for (const [bi, b] of (branches ?? []).entries()) {
+    const { data: ch } = await supabaseAdmin.from("telegram_targets").select("chat_id").eq("key", `branch:${b.id}`);
+    if (!ch?.length) continue;
+    const { data: st } = await supabaseAdmin.from("stock").select("product_id, products(name,brand,description,images,sale_price_uzs)").eq("branch_id", b.id).gt("qty", 0).order("product_id");
+    const all = (st ?? []).filter((s) => s.products && Number(s.products.sale_price_uzs) > 0);
+    const withImg = all.filter((s) => s.products!.images?.length);
+    const pool = withImg.length ? withImg : all;
+    if (!pool.length) continue;
+    const p = pool[(dayNo() + bi) % pool.length]!.products!;
+    const photos: Blob[] = [];
+    for (const path of (p.images ?? []).slice(0, 5)) { const { data } = await supabaseAdmin.storage.from("product-images").download(path); if (data) photos.push(data); }
+    const caption = TEMPLATES[(dayNo() + bi) % TEMPLATES.length]!({
+      name: p.name, brand: p.brand ? `\n🏷 Brend: ${p.brand}` : "", price: so(Number(p.sale_price_uzs)),
+      desc: p.description ? `${p.description.slice(0, 600)}\n\n` : "", branch: b.name, phone: b.phone ? `\n📞 ${b.phone}` : "",
+    });
+    for (const c of ch) { await sendPhotos(c.chat_id, photos, caption); sent++; }
+  }
+  return sent;
+}

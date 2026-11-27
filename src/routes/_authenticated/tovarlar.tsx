@@ -10,6 +10,7 @@ import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ImagesEditor, ProductThumb } from "@/components/ProductImages";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/tovarlar")({
   component: Page,
 });
 
-const empty = { id: "", name: "", brand: "", barcode: "", sku: "", unit: "dona", images: [] as string[] };
+const empty = { id: "", name: "", brand: "", barcode: "", sku: "", unit: "dona", description: "", images: [] as string[] };
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
@@ -34,7 +35,7 @@ function Page() {
       if (!f.name.trim()) throw new Error("Nomini kiriting");
       const bc = f.barcode.trim();
       if (bc && !/^\d{6,14}$/.test(bc)) throw new Error("Shtrix kod faqat raqamlardan iborat bo'lsin (6–14 ta)");
-      const row = { name: f.name.trim(), brand: f.brand.trim() || null, barcode: bc || null, sku: f.sku.trim() || null, unit: f.unit || "dona", images: f.images };
+      const row = { name: f.name.trim(), brand: f.brand.trim() || null, barcode: bc || null, sku: f.sku.trim() || null, unit: f.unit || "dona", images: f.images, description: f.description.trim() || null };
       const { error } = f.id ? await supabase.from("products").update(row).eq("id", f.id) : await supabase.from("products").insert(row);
       if (error) throw error.code === "23505" ? new Error("Bu shtrix kod boshqa tovarda bor") : error;
     },
@@ -63,7 +64,7 @@ function Page() {
             {me?.isMgr && <td className="p-3">{fmtUSD(cost.get(p.id) ?? 0)}<p className="text-xs text-muted-foreground">{fmtUZS((cost.get(p.id) ?? 0) * rate)}</p></td>}
             <td className="p-3">{fmtNum(qty.get(p.id) ?? 0)} {p.unit}</td>
             <td className="p-3 whitespace-nowrap text-right">{me?.isOwner && <>
-              <Button size="sm" variant="ghost" onClick={() => { setF({ id: p.id, name: p.name, brand: p.brand ?? "", barcode: p.barcode ?? "", sku: p.sku ?? "", unit: p.unit, images: p.images ?? [] }); setOpen(true); }}>Tahrirlash</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setF({ id: p.id, name: p.name, brand: p.brand ?? "", barcode: p.barcode ?? "", sku: p.sku ?? "", unit: p.unit, description: p.description ?? "", images: p.images ?? [] }); setOpen(true); }}>Tahrirlash</Button>
               <Button size="icon" variant="ghost" onClick={() => confirm("O'chirilsinmi?") && del.mutate(p.id)}><Trash2 /></Button>
             </>}</td>
           </tr>
@@ -85,6 +86,7 @@ function Page() {
               <div><Label>Artikul</Label><Input value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} /></div>
               <div><Label>O'lchov birligi</Label><Input value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /></div>
             </div>
+            <div><Label>Tovar tasnifi</Label><Textarea rows={3} value={f.description} placeholder="Xususiyatlari: hajmi, quvvati, kafolati…" onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
             <p className="text-xs text-muted-foreground">Tannarx xariddan olinadi, sotuv narxi «Narxlar ro'yxati» bo'limida belgilanadi.</p>
           </div>
           <DialogFooter><Button variant="hero" disabled={save.isPending || uploading} onClick={() => save.mutate()}>Saqlash</Button></DialogFooter>

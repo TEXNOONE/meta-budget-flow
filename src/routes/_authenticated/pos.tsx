@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyEvent } from "@/lib/telegram.functions";
 import { AppShell, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, Panel, errMsg, useOpenShift, useStock } from "@/components/erp";
@@ -20,6 +22,7 @@ type Item = { product_id: string; name: string; price: number; qty: number; max:
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
+  const notify = useServerFn(notifyEvent);
   const [pick, setPick] = useState("");
   const branch = me?.isMgr ? pick : (me?.branchId ?? "");
   const shift = useOpenShift(branch);
@@ -34,8 +37,9 @@ function Page() {
   });
   const sell = useMutation({
     mutationFn: async (payment: "cash" | "card") => {
-      const { error } = await supabase.rpc("create_sale", { _b: branch, _payment: payment, _items: cart.map((c) => ({ product_id: c.product_id, qty: c.qty, price: c.price })) });
+      const { data: saleId, error } = await supabase.rpc("create_sale", { _b: branch, _payment: payment, _items: cart.map((c) => ({ product_id: c.product_id, qty: c.qty, price: c.price })) });
       if (error) throw error;
+      if (saleId) notify({ data: { kind: "sale", id: saleId } }).catch(() => {});
     },
     onSuccess: () => { setCart([]); qc.invalidateQueries({ queryKey: ["stock"] }); qc.invalidateQueries({ queryKey: ["dash"] }); toast.success("Sotuv amalga oshirildi"); },
     onError: (e) => toast.error(errMsg(e)),

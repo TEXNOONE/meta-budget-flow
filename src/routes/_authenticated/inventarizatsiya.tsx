@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyEvent } from "@/lib/telegram.functions";
 import { AppShell, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, Panel, Table, errMsg, useBranches, useStock } from "@/components/erp";
@@ -17,6 +19,7 @@ export const Route = createFileRoute("/_authenticated/inventarizatsiya")({
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
+  const notify = useServerFn(notifyEvent);
   const branches = useBranches();
   const [pick, setPick] = useState("");
   const branch = me?.role === "branch_manager" ? (me.branchId ?? "") : pick;
@@ -27,8 +30,9 @@ function Page() {
     mutationFn: async () => {
       const items = Object.entries(counts).filter(([, v]) => v !== "").map(([product_id, v]) => ({ product_id, counted: Number(v) }));
       if (!items.length) throw new Error("Kamida bitta tovar sanog'ini kiriting");
-      const { error } = await supabase.rpc("post_inventory", { _b: branch, _items: items, _note: "" });
+      const { data: iid, error } = await supabase.rpc("post_inventory", { _b: branch, _items: items, _note: "" });
       if (error) throw error;
+      if (iid) notify({ data: { kind: "inventory", id: iid } }).catch(() => {});
     },
     onSuccess: () => { setCounts({}); qc.invalidateQueries(); toast.success("Inventarizatsiya tasdiqlandi, qoldiqlar yangilandi"); },
     onError: (e) => toast.error(errMsg(e)),

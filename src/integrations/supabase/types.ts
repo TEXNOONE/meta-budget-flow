@@ -20,18 +20,21 @@ export type Database = {
           id: string
           is_central: boolean
           name: string
+          phone: string | null
         }
         Insert: {
           created_at?: string
           id?: string
           is_central?: boolean
           name: string
+          phone?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           is_central?: boolean
           name?: string
+          phone?: string | null
         }
         Relationships: []
       }
@@ -545,6 +548,7 @@ export type Database = {
           barcode: string | null
           brand: string | null
           created_at: string
+          description: string | null
           id: string
           images: string[]
           name: string
@@ -556,6 +560,7 @@ export type Database = {
           barcode?: string | null
           brand?: string | null
           created_at?: string
+          description?: string | null
           id?: string
           images?: string[]
           name: string
@@ -567,6 +572,7 @@ export type Database = {
           barcode?: string | null
           brand?: string | null
           created_at?: string
+          description?: string | null
           id?: string
           images?: string[]
           name?: string
