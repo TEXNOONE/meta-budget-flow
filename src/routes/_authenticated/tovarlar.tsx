@@ -10,6 +10,7 @@ import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ImagesEditor, ProductThumb } from "@/components/ProductImages";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/tovarlar")({
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/tovarlar")({
   component: Page,
 });
 
-const empty = { id: "", name: "", brand: "", barcode: "", sku: "", unit: "dona" };
+const empty = { id: "", name: "", brand: "", barcode: "", sku: "", unit: "dona", images: [] as string[] };
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
@@ -27,12 +28,13 @@ function Page() {
   const stock = useQuery({ queryKey: ["stock-all"], queryFn: async () => (await supabase.from("stock").select("product_id, qty")).data ?? [] });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(empty);
+  const [uploading, setUploading] = useState(false);
   const save = useMutation({
     mutationFn: async () => {
       if (!f.name.trim()) throw new Error("Nomini kiriting");
       const bc = f.barcode.trim();
       if (bc && !/^\d{6,14}$/.test(bc)) throw new Error("Shtrix kod faqat raqamlardan iborat bo'lsin (6–14 ta)");
-      const row = { name: f.name.trim(), brand: f.brand.trim() || null, barcode: bc || null, sku: f.sku.trim() || null, unit: f.unit || "dona" };
+      const row = { name: f.name.trim(), brand: f.brand.trim() || null, barcode: bc || null, sku: f.sku.trim() || null, unit: f.unit || "dona", images: f.images };
       const { error } = f.id ? await supabase.from("products").update(row).eq("id", f.id) : await supabase.from("products").insert(row);
       if (error) throw error.code === "23505" ? new Error("Bu shtrix kod boshqa tovarda bor") : error;
     },
@@ -50,9 +52,10 @@ function Page() {
   const rows = products.data ?? [];
   return (
     <AppShell title="Tovarlar" roles={["owner", "seo", "warehouse"]} actions={<Button variant="hero" onClick={() => { setF(empty); setOpen(true); }}><Plus /> Tovar qo'shish</Button>}>
-      <Table head={["Tovar", "Brend", "Shtrix kod", "Artikul", ...(me?.isMgr ? ["Tannarx"] : []), "Jami qoldiq", ""]} empty={rows.length === 0}>
+      <Table head={["", "Tovar", "Brend", "Shtrix kod", "Artikul", ...(me?.isMgr ? ["Tannarx"] : []), "Jami qoldiq", ""]} empty={rows.length === 0}>
         {rows.map((p) => (
           <tr key={p.id} className="border-t">
+            <td className="p-2"><ProductThumb path={p.images?.[0]} /></td>
             <td className="p-3 font-semibold">{p.name}</td>
             <td className="p-3 text-sm">{p.brand ?? "—"}</td>
             <td className="p-3 font-mono text-xs">{p.barcode ?? "—"}</td>
@@ -60,16 +63,17 @@ function Page() {
             {me?.isMgr && <td className="p-3">{fmtUSD(cost.get(p.id) ?? 0)}<p className="text-xs text-muted-foreground">{fmtUZS((cost.get(p.id) ?? 0) * rate)}</p></td>}
             <td className="p-3">{fmtNum(qty.get(p.id) ?? 0)} {p.unit}</td>
             <td className="p-3 whitespace-nowrap text-right">{me?.isOwner && <>
-              <Button size="sm" variant="ghost" onClick={() => { setF({ id: p.id, name: p.name, brand: p.brand ?? "", barcode: p.barcode ?? "", sku: p.sku ?? "", unit: p.unit }); setOpen(true); }}>Tahrirlash</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setF({ id: p.id, name: p.name, brand: p.brand ?? "", barcode: p.barcode ?? "", sku: p.sku ?? "", unit: p.unit, images: p.images ?? [] }); setOpen(true); }}>Tahrirlash</Button>
               <Button size="icon" variant="ghost" onClick={() => confirm("O'chirilsinmi?") && del.mutate(p.id)}><Trash2 /></Button>
             </>}</td>
           </tr>
         ))}
       </Table>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{f.id ? "Tovarni tahrirlash" : "Yangi tovar"}</DialogTitle></DialogHeader>
           <div className="space-y-3">
+            <div><Label>Rasmlar</Label><div className="mt-1"><ImagesEditor value={f.images} onChange={(images) => setF((x) => ({ ...x, images }))} onBusy={setUploading} /></div></div>
             <div><Label>Tovar nomi</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
             <div><Label>Brend</Label><Input value={f.brand} placeholder="Masalan: Samsung" onChange={(e) => setF({ ...f, brand: e.target.value })} /></div>
             <div>
@@ -83,7 +87,7 @@ function Page() {
             </div>
             <p className="text-xs text-muted-foreground">Tannarx xariddan olinadi, sotuv narxi «Narxlar ro'yxati» bo'limida belgilanadi.</p>
           </div>
-          <DialogFooter><Button variant="hero" disabled={save.isPending} onClick={() => save.mutate()}>Saqlash</Button></DialogFooter>
+          <DialogFooter><Button variant="hero" disabled={save.isPending || uploading} onClick={() => save.mutate()}>Saqlash</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </AppShell>

@@ -546,6 +546,7 @@ export type Database = {
           brand: string | null
           created_at: string
           id: string
+          images: string[]
           name: string
           sale_price_uzs: number
           sku: string | null
@@ -556,6 +557,7 @@ export type Database = {
           brand?: string | null
           created_at?: string
           id?: string
+          images?: string[]
           name: string
           sale_price_uzs?: number
           sku?: string | null
@@ -566,6 +568,7 @@ export type Database = {
           brand?: string | null
           created_at?: string
           id?: string
+          images?: string[]
           name?: string
           sale_price_uzs?: number
           sku?: string | null

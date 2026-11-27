@@ -99,6 +99,13 @@
       "when": 1795801532467,
       "tag": "0013_products_brand_barcode_markup_suppliers",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795802796027,
+      "tag": "0014_product_images",
+      "breakpoints": true
     }
   ]
 }
