@@ -113,3 +113,19 @@ export const signInWithPhone = createServerFn({ method: "POST" })
     if (error || !s.session) return fail;
     return { ok: true as const, access_token: s.session.access_token, refresh_token: s.session.refresh_token };
   });
+
+/** Owner-only: change just the phone number of any account, the owner's own included. */
+export const updatePhone = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid(), phone: z.string().max(30) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertOwner(context);
+    const phone = normalizePhone(data.phone);
+    if (!phone) throw new Error("Telefon raqami noto'g'ri");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: dup } = await supabaseAdmin.from("profiles").select("id").eq("phone", phone).neq("id", data.userId).maybeSingle();
+    if (dup) throw new Error("Bu telefon raqami boshqa xodimda bor");
+    const { error } = await supabaseAdmin.from("profiles").update({ phone }).eq("id", data.userId);
+    if (error) throw new Error("Saqlab bo'lmadi");
+    return { ok: true };
+  });

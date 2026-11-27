@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AppShell, useMe } from "@/components/AppShell";
 import { BranchPick, Pick, Table, errMsg } from "@/components/erp";
 import { ROLE_LABELS, STAFF_ROLES, type StaffRole } from "@/lib/erp";
-import { createStaff, deleteStaff, listStaff, updateStaff } from "@/lib/staff.functions";
+import { createStaff, deleteStaff, listStaff, updatePhone, updateStaff } from "@/lib/staff.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,6 +53,12 @@ function Page() {
     onSuccess: () => { refresh(); toast.success("Xodim o'chirildi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
+  const phoneFn = useServerFn(updatePhone);
+  const savePhone = useMutation({
+    mutationFn: (x: { uid: string; phone: string }) => phoneFn({ data: { userId: x.uid, phone: x.phone } }),
+    onSuccess: (_r, x) => { const { [x.uid]: _, ...rest } = edit; setEdit(rest); qc.invalidateQueries(); toast.success("Telefon saqlandi"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
   const rows = [...(list.data ?? [])].sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
   return (
     <AppShell title="Xodimlar va rollar" roles={["owner"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Xodim qo'shish</Button>}>
@@ -64,11 +70,11 @@ function Page() {
           if (u.isOwner) return (
             <tr key={u.id} className="border-t bg-primary-soft/40">
               <td className="p-3"><p className="font-semibold">{u.full_name ?? "—"}</p><p className="text-xs text-muted-foreground">{u.email}</p></td>
-              <td className="p-3 text-xs">{u.phone ?? "—"}</td>
+              <td className="p-3"><div className="flex gap-2"><Input className="h-9 w-44" value={v.phone} placeholder="+998…" onChange={(e) => set("phone", e.target.value)} /><Button size="sm" variant="ink" disabled={!edit[u.id] || savePhone.isPending} onClick={() => savePhone.mutate({ uid: u.id, phone: v.phone })}>Saqlash</Button></div></td>
               <td className="p-3 font-semibold text-primary">Tashkilot egasi</td>
               <td className="p-3 text-xs">Barcha filiallar</td>
               <td className="p-3 text-xs">Faol</td>
-              <td className="p-3 text-xs text-muted-foreground">O'zgartirib bo'lmaydi</td>
+              <td className="p-3 text-xs text-muted-foreground">Faqat telefon o'zgaradi</td>
             </tr>
           );
           return (
