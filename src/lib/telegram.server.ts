@@ -290,16 +290,21 @@ export async function notifyShiftClosed(shiftId: string, closerId: string) {
     supabaseAdmin.from("staff").select("user_id,role,branch_id"), supabaseAdmin.from("user_roles").select("user_id").eq("role", "super_admin"),
   ]);
   const ok = new Set<string>([closerId, ...(owners ?? []).map((o) => o.user_id)]);
+  const mgrs = new Set<string>((owners ?? []).map((o) => o.user_id));
+  for (const st of staff ?? []) if (st.role === "seo") mgrs.add(st.user_id);
   for (const st of staff ?? []) if (st.role === "seo" || st.role === "accountant" || (st.role === "branch_manager" && st.branch_id === s.branch_id)) ok.add(st.user_id);
   const total = Number(s.cash_sales) + Number(s.card_sales);
   const expected = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
   const diff = Number(s.closing_cash ?? 0) - expected;
   const text = `🔒 <b>Kun yakunlandi — ${names.get(s.branch_id) ?? ""}</b>\n${String(s.closed_at).slice(0, 10)}\n\nSavdo: <b>${so(total)}</b> (${s.sales_count} ta chek)\nNaqd: ${so(Number(s.cash_sales))}\nKarta: ${so(Number(s.card_sales))}\nChiqim: ${so(Number(s.cash_out))}\n\nKassa qoldig'i: <b>${so(Number(s.closing_cash ?? 0))}</b>\nKutilgan: ${so(expected)}${Math.abs(diff) >= 1 ? `\n${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}` : ""}`;
+  const { shiftProfit } = await import("./telegram-events.server");
+  const { profit } = await shiftProfit(shiftId);
+  const full = `${text}\n\n💹 Savdo foydasi: <b>${so(profit)}</b>${total > 0 ? ` (marja ${Math.round((profit / total) * 100)}%)` : ""}`;
   const { data: secs } = await supabaseAdmin.from("telegram_sections").select("key").eq("report", "kun_yakuni");
-  const { data: ch } = await supabaseAdmin.from("telegram_targets").select("chat_id").in("key", [`branch:${s.branch_id}`, ...(secs ?? []).map((x) => x.key)]);
+  const { data: ch } = (secs ?? []).length ? await supabaseAdmin.from("telegram_targets").select("chat_id").in("key", (secs ?? []).map((x) => x.key)) : { data: [] as { chat_id: string }[] };
   await Promise.all([
-    ...(links ?? []).filter((l) => ok.has(l.user_id)).map((l) => send(l.chat_id, text)),
-    ...[...new Set((ch ?? []).map((c) => c.chat_id))].map((id) => send(id, text)),
+    ...(links ?? []).filter((l) => ok.has(l.user_id)).map((l) => send(l.chat_id, mgrs.has(l.user_id) ? full : text)),
+    ...[...new Set((ch ?? []).map((c) => c.chat_id))].map((id) => send(id, full)),
   ]);
   const { sendEventPdf } = await import("./telegram-events.server");
   await sendEventPdf("shift", shiftId, null);

@@ -153,9 +153,11 @@ export async function buildEvent(kind: EventKind, id: string): Promise<Built | n
   const { data: s } = await supabaseAdmin.from("cash_shifts").select("*").eq("id", id).maybeSingle();
   if (!s || s.status !== "closed" || !s.closed_at) return null;
   const exp = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out), diff = Number(s.closing_cash ?? 0) - exp;
-  return { title: "Kun yakuni", reports: ["kun_yakuni"], extra: [`branch:${s.branch_id}`], createdBy: null, createdAt: s.closed_at, caption: `🔒 <b>Kun yakuni</b> — ${names.get(s.branch_id)} (PDF)`,
+  const { profit, cogs } = await shiftProfit(id);
+  const rev = Number(s.cash_sales) + Number(s.card_sales);
+  return { title: "Kun yakuni", reports: ["kun_yakuni"], createdBy: null, createdAt: s.closed_at, caption: `🔒 <b>Kun yakuni</b> — ${names.get(s.branch_id)} (PDF)`,
     lines: [{ h: `Filial: ${names.get(s.branch_id)}` }, `Ochildi: ${timeStr(s.opened_at)}   Yopildi: ${timeStr(s.closed_at)}`, `Cheklar: ${s.sales_count}`, `Naqd sotuv: ${so(Number(s.cash_sales))}`, `Karta sotuv: ${so(Number(s.card_sales))}`,
-      { b: `Jami savdo: ${so(Number(s.cash_sales) + Number(s.card_sales))}` }, `Boshlang'ich naqd: ${so(Number(s.opening_cash))}`, `Chiqim: ${so(Number(s.cash_out))}`, `Kutilgan naqd: ${so(exp)}`, { b: `Kassadagi haqiqiy qoldiq: ${so(Number(s.closing_cash ?? 0))}` }, ...(Math.abs(diff) >= 1 ? [`${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}`] : [])] };
+      { b: `Jami savdo: ${so(rev)}` }, `Tannarx: ${so(cogs)}`, { b: `Sof savdo foydasi: ${so(profit)}${rev > 0 ? ` (marja ${Math.round((profit / rev) * 100)}%)` : ""}` }, `Boshlang'ich naqd: ${so(Number(s.opening_cash))}`, `Chiqim: ${so(Number(s.cash_out))}`, `Kutilgan naqd: ${so(exp)}`, { b: `Kassadagi haqiqiy qoldiq: ${so(Number(s.closing_cash ?? 0))}` }, ...(Math.abs(diff) >= 1 ? [`${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}`] : [])] };
 }
 
 /** Sends the PDF of a just-made action to the channels of matching sections. Only the author (or the system) may trigger it, and only within 15 min. */
@@ -252,4 +254,12 @@ export async function sendBranchShowcase() {
     for (const c of ch) { await sendPhotos(c.chat_id, photos, caption); sent++; }
   }
   return sent;
+}
+
+/** Gross profit of one shift: sales (returns are negative rows) minus their cost. */
+export async function shiftProfit(shiftId: string) {
+  const { data } = await supabaseAdmin.from("sales").select("total_uzs, sale_costs(cogs_uzs)").eq("shift_id", shiftId);
+  let rev = 0, cogs = 0;
+  for (const r of data ?? []) { rev += Number(r.total_uzs); const c = r.sale_costs as unknown as { cogs_uzs: number } | { cogs_uzs: number }[] | null; cogs += Number((Array.isArray(c) ? c[0] : c)?.cogs_uzs ?? 0); }
+  return { profit: rev - cogs, cogs };
 }
