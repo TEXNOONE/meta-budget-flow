@@ -57,6 +57,13 @@
       "when": 1795798457888,
       "tag": "0007_staff_phone_activation",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795799348037,
+      "tag": "0008_owner_employee_payouts",
+      "breakpoints": true
     }
   ]
 }

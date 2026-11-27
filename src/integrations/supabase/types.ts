@@ -44,6 +44,7 @@ export type Database = {
           created_by: string | null
           currency: string
           date: string
+          employee_id: string | null
           id: string
           kind: string
           note: string | null
@@ -56,6 +57,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           date?: string
+          employee_id?: string | null
           id?: string
           kind: string
           note?: string | null
@@ -68,6 +70,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           date?: string
+          employee_id?: string | null
           id?: string
           kind?: string
           note?: string | null
@@ -78,6 +81,13 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_docs_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
             referencedColumns: ["id"]
           },
         ]
@@ -241,8 +251,10 @@ export type Database = {
           currency: string
           daily_rate: number
           id: string
+          is_owner: boolean
           name: string
           position: string | null
+          user_id: string | null
         }
         Insert: {
           branch_id?: string | null
@@ -250,8 +262,10 @@ export type Database = {
           currency?: string
           daily_rate?: number
           id?: string
+          is_owner?: boolean
           name: string
           position?: string | null
+          user_id?: string | null
         }
         Update: {
           branch_id?: string | null
@@ -259,8 +273,10 @@ export type Database = {
           currency?: string
           daily_rate?: number
           id?: string
+          is_owner?: boolean
           name?: string
           position?: string | null
+          user_id?: string | null
         }
         Relationships: [
           {

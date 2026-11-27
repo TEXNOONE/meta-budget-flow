@@ -26,14 +26,17 @@ function Page() {
   const isBranch = me?.role === "cashier" || me?.role === "branch_manager";
   const docs = useQuery({ queryKey: ["cash_docs"], queryFn: async () => (await supabase.from("cash_docs").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(500)).data ?? [] });
   const sales = useQuery({ queryKey: ["sales-sum"], queryFn: async () => (await supabase.from("sales").select("total_uzs")).data ?? [] });
+  const emps = useQuery({ queryKey: ["employees"], enabled: !isBranch, queryFn: async () => (await supabase.from("employees").select("id,name").order("is_owner", { ascending: false }).order("name")).data ?? [] });
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ kind: "out", category: "xarajat", currency: "UZS", amount: "", branch: "", date: new Date().toISOString().slice(0, 10), note: "" });
+  const [f, setF] = useState({ employee: "", kind: "out", category: "xarajat", currency: "UZS", amount: "", branch: "", date: new Date().toISOString().slice(0, 10), note: "" });
   const [newRate, setNewRate] = useState("");
   const save = useMutation({
     mutationFn: async () => {
       const amount = Number(f.amount);
       if (!(amount > 0)) throw new Error("Summani kiriting");
-      const { error } = await supabase.from("cash_docs").insert({ kind: f.kind, category: f.category, currency: f.currency, amount, branch_id: isBranch ? me?.branchId ?? null : f.branch || null, date: f.date, note: f.note || null });
+      const pay = f.category === "ish haqi";
+      if (pay && !f.employee) throw new Error("Kimga berilganini tanlang");
+      const { error } = await supabase.from("cash_docs").insert({ employee_id: pay ? f.employee : null, kind: f.kind, category: f.category, currency: f.currency, amount, branch_id: isBranch ? me?.branchId ?? null : f.branch || null, date: f.date, note: f.note || null });
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries(); setOpen(false); toast.success("Hujjat saqlandi"); },
@@ -72,7 +75,7 @@ function Page() {
             <td className="p-3 text-xs">{d.category === "investitsiya" ? (d.kind === "in" ? "Investitsiya kiritildi" : "Investitsiyadan chiqim") : d.category}</td>
             <td className="p-3 font-semibold">{d.kind === "in" ? "+" : "−"}{fmtMoney(Number(d.amount), d.currency)}</td>
             <td className="p-3 text-xs">{d.branch_id ? bName.get(d.branch_id) : "Markaz"}</td>
-            <td className="p-3 text-xs text-muted-foreground">{d.note ?? "—"}</td>
+            <td className="p-3 text-xs text-muted-foreground">{d.employee_id && <span className="font-semibold text-foreground">{(emps.data ?? []).find((e) => e.id === d.employee_id)?.name} · </span>}{d.note ?? "—"}</td>
             <td className="p-3">{me?.isOwner && <Button size="icon" variant="ghost" onClick={() => confirm("O'chirilsinmi?") && del.mutate(d.id)}><Trash2 /></Button>}</td>
           </tr>
         ))}
@@ -82,7 +85,8 @@ function Page() {
           <DialogHeader><DialogTitle>Kirim / chiqim hujjati</DialogTitle></DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Turi</Label><Pick value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={[{ value: "in", label: "Kirim" }, { value: "out", label: "Chiqim" }]} /></div>
-            <div><Label>Kategoriya</Label><Pick value={f.category} onChange={(v) => setF({ ...f, category: v })} options={CASH_CATEGORIES.map((c) => ({ value: c, label: c === "investitsiya" ? "investitsiyadan (jihoz, peshtaxta…)" : c }))} /></div>
+            <div><Label>Kategoriya</Label><Pick value={f.category} onChange={(v) => setF({ ...f, category: v })} options={CASH_CATEGORIES.filter((c) => !isBranch || c !== "ish haqi").map((c) => ({ value: c, label: c === "investitsiya" ? "investitsiyadan (jihoz, peshtaxta…)" : c }))} /></div>
+            {f.category === "ish haqi" && <div className="col-span-2"><Label>Kimga berildi</Label><Pick value={f.employee} onChange={(v) => setF({ ...f, employee: v })} options={(emps.data ?? []).map((e) => ({ value: e.id, label: e.name }))} placeholder="Xodimni tanlang" className="w-full" /></div>}
             <div><Label>Valyuta</Label><Pick value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={CURRENCIES} /></div>
             <div><Label>Summa</Label><Input type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
             <div><Label>Sana</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>

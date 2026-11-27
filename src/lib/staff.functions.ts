@@ -19,9 +19,11 @@ export const listStaff = createServerFn({ method: "GET" })
       supabaseAdmin.from("profiles").select("id,email,full_name,phone,activated,created_at").order("created_at"),
       supabaseAdmin.from("staff").select("user_id,role,branch_id"),
     ]);
+    const { data: owners } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "super_admin");
+    const ownerIds = new Set((owners ?? []).map((o) => o.user_id));
     return (p ?? []).map((x) => {
       const st = (s ?? []).find((y) => y.user_id === x.id);
-      return { ...x, role: st?.role ?? null, branch_id: st?.branch_id ?? null };
+      return { ...x, isOwner: ownerIds.has(x.id), role: st?.role ?? null, branch_id: st?.branch_id ?? null };
     });
   });
 
@@ -55,6 +57,8 @@ export const updateStaff = createServerFn({ method: "POST" })
     const phone = normalizePhone(data.phone);
     if (!phone) throw new Error("Telefon raqami noto'g'ri");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: isOwnerRow } = await supabaseAdmin.from("user_roles").select("user_id").eq("user_id", data.userId).eq("role", "super_admin").maybeSingle();
+    if (isOwnerRow) throw new Error("Tashkilot egasini o'zgartirib yoki o'chirib bo'lmaydi");
     const { data: dup } = await supabaseAdmin.from("profiles").select("id").eq("phone", phone).neq("id", data.userId).maybeSingle();
     if (dup) throw new Error("Bu telefon raqami boshqa xodimda bor");
     await supabaseAdmin.from("profiles").update({ phone }).eq("id", data.userId);
@@ -70,6 +74,8 @@ export const deleteStaff = createServerFn({ method: "POST" })
     await assertOwner(context);
     if (data.userId === context.userId) throw new Error("O'zingizni o'chira olmaysiz");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: isOwnerRow } = await supabaseAdmin.from("user_roles").select("user_id").eq("user_id", data.userId).eq("role", "super_admin").maybeSingle();
+    if (isOwnerRow) throw new Error("Tashkilot egasini o'zgartirib yoki o'chirib bo'lmaydi");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (error) throw new Error("O'chirib bo'lmadi");
     return { ok: true };

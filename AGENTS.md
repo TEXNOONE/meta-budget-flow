@@ -17,3 +17,4 @@
 - Profit math lives in `src/lib/erp.ts` (tested in src/test/erp.test.ts); costs are stored in USD (weighted average), sales in UZS, converted with the latest `exchange_rates` row.
 - Legacy targetolog/CRM/Meta tables are DEPRECATED and unused.
 - Public sign-up is disabled; only the owner creates staff accounts via `createStaff` (src/lib/staff.functions.ts, admin API). Staff set their own password once via `activateAccount` (email + phone must match, `profiles.activated=false`); phone login resolves email server-side in `signInWithPhone` so emails never reach anonymous clients.
+- Owner is a locked row in `employees` (`is_owner`, delete blocked by trigger) and in the staff list (server fns reject edits); salary payouts are `cash_docs` with category "ish haqi" + `employee_id`, and the payroll sheet shows accrued − paid as the balance.

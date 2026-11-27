@@ -53,7 +53,7 @@ function Page() {
     onSuccess: () => { refresh(); toast.success("Xodim o'chirildi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
-  const rows = (list.data ?? []).filter((u) => u.id !== me?.id);
+  const rows = [...(list.data ?? [])].sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
   return (
     <AppShell title="Xodimlar va rollar" roles={["owner"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Xodim qo'shish</Button>}>
       <p className="mb-4 text-sm text-muted-foreground">Tizimga faqat siz qo'shgan xodimlar kira oladi. Xodim «Birinchi kirish» bo'limida shu email va telefon raqamini kiritib, o'ziga parol o'rnatadi.</p>
@@ -61,6 +61,16 @@ function Page() {
         {rows.map((u) => {
           const v = edit[u.id] ?? { phone: u.phone ?? "", role: u.role ?? "", branch: u.branch_id ?? "" };
           const set = (k: keyof typeof v, val: string) => setEdit({ ...edit, [u.id]: { ...v, [k]: val } });
+          if (u.isOwner) return (
+            <tr key={u.id} className="border-t bg-primary-soft/40">
+              <td className="p-3"><p className="font-semibold">{u.full_name ?? "—"}</p><p className="text-xs text-muted-foreground">{u.email}</p></td>
+              <td className="p-3 text-xs">{u.phone ?? "—"}</td>
+              <td className="p-3 font-semibold text-primary">Tashkilot egasi</td>
+              <td className="p-3 text-xs">Barcha filiallar</td>
+              <td className="p-3 text-xs">Faol</td>
+              <td className="p-3 text-xs text-muted-foreground">O'zgartirib bo'lmaydi</td>
+            </tr>
+          );
           return (
             <tr key={u.id} className="border-t">
               <td className="p-3"><p className="font-semibold">{u.full_name ?? "—"}</p><p className="text-xs text-muted-foreground">{u.email}</p></td>

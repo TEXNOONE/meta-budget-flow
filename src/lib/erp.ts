@@ -59,3 +59,6 @@ export function monthRange(m: string) {
   const end = new Date(Date.UTC(y, mo, 1));
   return { start: start.toISOString(), end: end.toISOString(), startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) };
 }
+
+/** Payroll balance: accrued (salary + bonus/KPI − deduction) minus cash paid out. >0 company owes the employee, <0 employee owes. */
+export const payrollBalance = (accrued: number, paid: number) => accrued - paid;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashBalance, canEdit, canSeeCost, companyResult, netProfit, payroll, toUZS } from "@/lib/erp";
+import { payrollBalance, cashBalance, canEdit, canSeeCost, companyResult, netProfit, payroll, toUZS } from "@/lib/erp";
 
 describe("MTG business rules", () => {
   it("company profit counts against invested capital (owner's example)", () => {
@@ -30,5 +30,9 @@ describe("MTG business rules", () => {
     expect(canSeeCost("warehouse")).toBe(false);
     expect(canEdit("seo")).toBe(false);
     expect(canEdit("owner")).toBe(true);
+  });
+  it("payroll balance: overpaid employee becomes a debtor", () => {
+    expect(payrollBalance(3000000, 1000000)).toBe(2000000);
+    expect(payrollBalance(3000000, 3500000)).toBe(-500000);
   });
 });
