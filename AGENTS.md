@@ -10,7 +10,9 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
-- Meta Graph API is called only from server functions in src/lib/meta.functions.ts; per-user long-lived tokens live in `meta_connections` (service-role only, no client RLS policies) — tokens must never reach the browser.
-- Meta OAuth callback is the public route /api/public/meta/callback, validated via one-time rows in `meta_oauth_states`.
-- Roles live in `user_roles` with `has_role()`; super admin is granted by the `handle_new_user` trigger by email.
-- CRM tables `deals` and `tasks` follow per-user ownership (`user_id = auth.uid()` RLS); trigger `crm_validate_relations` rejects links to other users' leads/clients/deals; `team_members` is a per-owner name list feeding the "Mas'ul" picker (no shared multi-account access yet).
+- Owner = `super_admin` in `user_roles` (granted by `handle_new_user` trigger by email); every other staff role lives in `staff` (erp_role + branch_id), assigned only by the owner — keeps privilege data out of user-editable tables.
+- RLS uses helper fns `is_owner()`, `is_mgr()` (owner or SEO), `my_role()`, `my_branch()`, `can_branch()`; UPDATE/DELETE policies are owner-only on all ERP tables — matches "only owner edits/deletes".
+- Cost prices live in `product_costs`/`sale_costs` and suppliers in `suppliers`, readable only by owner (SEO gets names via `supplier_names()`) — so other roles cannot read cost or suppliers even via the API.
+- All stock movement goes through SECURITY DEFINER fns (`post_purchase`, `make_transfer`, `create_sale`, `post_inventory`, `open_shift`/`close_shift`); `stock` has no client insert policy — keeps quantities atomic and non-negative.
+- Profit math lives in `src/lib/erp.ts` (tested in src/test/erp.test.ts); costs are stored in USD (weighted average), sales in UZS, converted with the latest `exchange_rates` row.
+- Legacy targetolog/CRM/Meta tables are DEPRECATED and unused.

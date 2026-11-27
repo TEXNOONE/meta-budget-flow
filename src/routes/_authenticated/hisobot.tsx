@@ -45,7 +45,7 @@ function Page() {
   const invested = (D?.inv ?? []).filter((x) => x.kind === "in").reduce((a, x) => a + Number(x.amount_usd), 0);
   const spent = (D?.inv ?? []).filter((x) => x.kind === "spend").reduce((a, x) => a + Number(x.amount_usd), 0);
   const co = companyResult({ invested, spent, netProfit: all.net / rate });
-  const row = (l: string, v: number, minus?: boolean) => <div className="flex justify-between border-b py-2 text-sm"><span>{l}</span><span className="font-semibold">{minus ? "−" : ""}{fmtUZS(v)}</span></div>;
+  const row = (l: string, v: number, minus?: boolean) => <div className="flex justify-between border-b py-2 text-sm"><span>{l}</span><span className="font-semibold">{minus && v > 0 ? "−" : ""}{fmtUZS(v)}</span></div>;
   return (
     <AppShell title="Oylik hisobot" roles={["owner", "seo"]} actions={<Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" />}>
       <div className="grid gap-6 xl:grid-cols-2">
