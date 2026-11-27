@@ -76,7 +76,7 @@ function Page() {
               <td className="p-3"><p className="font-semibold">{u.full_name ?? "—"}</p><p className="text-xs text-muted-foreground">{u.email}</p></td>
               <td className="p-3"><Input className="h-9 w-44" value={v.phone} placeholder="+998…" onChange={(e) => set("phone", e.target.value)} /></td>
               <td className="p-3"><Pick value={v.role} onChange={(x) => set("role", x)} options={STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} placeholder="Lavozim yo'q" className="w-48" /></td>
-              <td className="p-3"><BranchPick value={v.branch} onChange={(x) => set("branch", x)} className="w-44" /></td>
+              <td className="p-3">{v.role === "seo" ? <span className="text-xs text-muted-foreground">Barcha filiallar va markaziy ombor</span> : <BranchPick value={v.branch} onChange={(x) => set("branch", x)} className="w-44" />}</td>
               <td className="p-3 text-xs">{u.activated ? "Parol o'rnatgan" : <span className="text-primary">Kutilmoqda</span>}</td>
               <td className="p-3 whitespace-nowrap">
                 <Button size="sm" variant="ink" disabled={!edit[u.id] || save.isPending} onClick={() => save.mutate(u.id)}>Saqlash</Button>
@@ -94,7 +94,7 @@ function Page() {
             <div><Label>Email</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
             <div><Label>Telefon raqami</Label><Input type="tel" placeholder="+998 90 123 45 67" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
             <div><Label>Lavozim</Label><Pick value={f.role} onChange={(v) => setF({ ...f, role: v })} options={STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} className="w-full" /></div>
-            <div><Label>Filial</Label><BranchPick value={f.branch} onChange={(v) => setF({ ...f, branch: v })} className="w-full" /></div>
+            {f.role !== "seo" && <div><Label>Filial</Label><BranchPick value={f.branch} onChange={(v) => setF({ ...f, branch: v })} className="w-full" /></div>}
           </div>
           <DialogFooter><Button variant="hero" disabled={add.isPending} onClick={() => add.mutate()}>Qo'shish</Button></DialogFooter>
         </DialogContent>

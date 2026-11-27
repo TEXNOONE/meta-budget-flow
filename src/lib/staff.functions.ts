@@ -44,7 +44,7 @@ export const createStaff = createServerFn({ method: "POST" })
     const { data: u, error } = await supabaseAdmin.auth.admin.createUser({ email: data.email.toLowerCase(), password: pw, email_confirm: true, user_metadata: { full_name: data.name } });
     if (error || !u.user) throw new Error(error?.message.includes("already") ? "Bu email allaqachon ro'yxatda" : "Xodimni yaratib bo'lmadi");
     await supabaseAdmin.from("profiles").update({ phone, full_name: data.name, activated: false }).eq("id", u.user.id);
-    const { error: e2 } = await supabaseAdmin.from("staff").insert({ user_id: u.user.id, role: data.role, branch_id: data.branchId });
+    const { error: e2 } = await supabaseAdmin.from("staff").insert({ user_id: u.user.id, role: data.role, branch_id: data.role === "seo" ? null : data.branchId });
     if (e2) throw new Error("Lavozimni saqlab bo'lmadi");
     return { ok: true };
   });
@@ -62,7 +62,7 @@ export const updateStaff = createServerFn({ method: "POST" })
     const { data: dup } = await supabaseAdmin.from("profiles").select("id").eq("phone", phone).neq("id", data.userId).maybeSingle();
     if (dup) throw new Error("Bu telefon raqami boshqa xodimda bor");
     await supabaseAdmin.from("profiles").update({ phone }).eq("id", data.userId);
-    const { error } = await supabaseAdmin.from("staff").upsert({ user_id: data.userId, role: data.role, branch_id: data.branchId });
+    const { error } = await supabaseAdmin.from("staff").upsert({ user_id: data.userId, role: data.role, branch_id: data.role === "seo" ? null : data.branchId });
     if (error) throw new Error("Saqlab bo'lmadi");
     return { ok: true };
   });

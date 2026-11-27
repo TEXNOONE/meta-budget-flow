@@ -3,7 +3,7 @@ export type StaffRole = Exclude<Role, "owner">;
 
 export const ROLE_LABELS: Record<Role, string> = {
   owner: "Tashkilot egasi",
-  seo: "SEO (bosh menejer)",
+  seo: "SEO (butun tizim)",
   warehouse: "Omborchi",
   cashier: "Kassir",
   branch_manager: "Filial menejeri",
