@@ -11,6 +11,8 @@ import { BranchPick, Panel, errMsg, useOpenShift, useStock } from "@/components/
 import { fmtNum, fmtUZS } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SalesHistory, ShiftClose } from "@/components/PosTabs";
 
 export const Route = createFileRoute("/_authenticated/pos")({
   head: () => ({ meta: [{ title: "POS kassa — MTG" }, { name: "description", content: "Filialda chakana savdo kassasi." }] }),
@@ -41,7 +43,7 @@ function Page() {
       if (error) throw error;
       if (saleId) notify({ data: { kind: "sale", id: saleId } }).catch(() => {});
     },
-    onSuccess: () => { setCart([]); qc.invalidateQueries({ queryKey: ["stock"] }); qc.invalidateQueries({ queryKey: ["dash"] }); toast.success("Sotuv amalga oshirildi"); },
+    onSuccess: () => { setCart([]); qc.invalidateQueries({ queryKey: ["stock"] }); qc.invalidateQueries({ queryKey: ["dash"] }); qc.invalidateQueries({ queryKey: ["pos-sales"] }); toast.success("Sotuv amalga oshirildi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const add = (s: NonNullable<typeof stock.data>[number]) => {
@@ -65,6 +67,17 @@ function Page() {
             <div className="flex gap-2"><Input type="number" placeholder="Boshlang'ich naqd (so'm)" value={opening} onChange={(e) => setOpening(e.target.value)} className="w-64" /><Button variant="hero" disabled={open.isPending} onClick={() => open.mutate()}>Smenani ochish</Button></div>
           </Panel>
         ) : (
+          <Tabs defaultValue="sale">
+          <TabsList className="mb-4">
+            <TabsTrigger value="sale">Sotuv</TabsTrigger>
+            <TabsTrigger value="history">Sotuvlar tarixi</TabsTrigger>
+            <TabsTrigger value="return">Tovar qaytarish</TabsTrigger>
+            <TabsTrigger value="close">Kunni yakunlash</TabsTrigger>
+          </TabsList>
+          <TabsContent value="history"><SalesHistory branch={branch} /></TabsContent>
+          <TabsContent value="return"><SalesHistory branch={branch} onlyReturn /></TabsContent>
+          <TabsContent value="close"><ShiftClose branch={branch} shift={{ id: shift.data.id, opened_at: shift.data.opened_at, opening_cash: Number(shift.data.opening_cash) }} /></TabsContent>
+          <TabsContent value="sale">
           <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
             <div>
               <Input placeholder="Tovar qidirish…" value={q} onChange={(e) => setQ(e.target.value)} className="mb-3" />
@@ -101,6 +114,8 @@ function Page() {
               </div>
             </Panel>
           </div>
+          </TabsContent>
+          </Tabs>
         )}
     </AppShell>
   );

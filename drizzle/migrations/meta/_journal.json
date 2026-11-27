@@ -127,6 +127,13 @@
       "when": 1795803941916,
       "tag": "0017_supplier_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795804398556,
+      "tag": "0018_sale_returns",
+      "breakpoints": true
     }
   ]
 }

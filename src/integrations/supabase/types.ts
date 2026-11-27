@@ -786,6 +786,7 @@ export type Database = {
           created_by: string | null
           id: string
           payment: string
+          return_of: string | null
           shift_id: string | null
           total_uzs: number
         }
@@ -795,6 +796,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           payment?: string
+          return_of?: string | null
           shift_id?: string | null
           total_uzs?: number
         }
@@ -804,6 +806,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           payment?: string
+          return_of?: string | null
           shift_id?: string | null
           total_uzs?: number
         }
@@ -813,6 +816,13 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_return_of_fkey"
+            columns: ["return_of"]
+            isOneToOne: false
+            referencedRelation: "sales"
             referencedColumns: ["id"]
           },
           {
@@ -1302,6 +1312,7 @@ export type Database = {
         Returns: string
       }
       post_purchase: { Args: { _id: string }; Returns: undefined }
+      return_sale: { Args: { _items: Json; _sale: string }; Returns: string }
       supplier_balances: {
         Args: never
         Returns: {

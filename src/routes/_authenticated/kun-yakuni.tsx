@@ -29,13 +29,13 @@ function Page() {
     queryKey: ["shift-live", shift.data?.id], enabled: !!shift.data,
     queryFn: async () => {
       const [{ data: s }, { data: d }] = await Promise.all([
-        supabase.from("sales").select("total_uzs, payment").eq("shift_id", shift.data!.id),
+        supabase.from("sales").select("total_uzs, payment, return_of").eq("shift_id", shift.data!.id),
         supabase.from("cash_docs").select("amount").eq("branch_id", branch).eq("kind", "out").eq("currency", "UZS").gte("created_at", shift.data!.opened_at),
       ]);
       const cash = (s ?? []).filter((x) => x.payment === "cash").reduce((a, x) => a + Number(x.total_uzs), 0);
       const card = (s ?? []).filter((x) => x.payment === "card").reduce((a, x) => a + Number(x.total_uzs), 0);
       const out = (d ?? []).reduce((a, x) => a + Number(x.amount), 0);
-      return { cash, card, out, count: (s ?? []).length };
+      return { cash, card, out, count: (s ?? []).filter((x) => !x.return_of).length };
     },
   });
   const history = useQuery({ queryKey: ["shifts", branch], queryFn: async () => {
