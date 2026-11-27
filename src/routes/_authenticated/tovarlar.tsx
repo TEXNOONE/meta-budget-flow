@@ -57,7 +57,7 @@ function Page() {
         {rows.map((p) => (
           <tr key={p.id} className="border-t">
             <td className="p-2"><ProductThumb path={p.images?.[0]} /></td>
-            <td className="p-3 font-semibold">{p.name}</td>
+            <td className="p-3"><p className="font-semibold">{p.name}</p>{p.description && <p className="line-clamp-2 max-w-xs text-xs text-muted-foreground">{p.description}</p>}</td>
             <td className="p-3 text-sm">{p.brand ?? "—"}</td>
             <td className="p-3 font-mono text-xs">{p.barcode ?? "—"}</td>
             <td className="p-3 text-xs">{p.sku ?? "—"}</td>

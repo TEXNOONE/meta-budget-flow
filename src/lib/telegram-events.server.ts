@@ -206,7 +206,7 @@ const TEMPLATES: ((p: { name: string; brand: string; price: string; desc: string
 const dayNo = () => Math.floor((Date.now() + TZ) / 86400e3);
 
 export async function sendBranchShowcase() {
-  const { data: branches } = await supabaseAdmin.from("branches").select("id,name,phone").eq("is_central", false);
+  const { data: branches } = await supabaseAdmin.from("branches").select("id,name,phone,address").eq("is_central", false);
   let sent = 0;
   for (const [bi, b] of (branches ?? []).entries()) {
     const { data: ch } = await supabaseAdmin.from("telegram_targets").select("chat_id").eq("key", `branch:${b.id}`);
@@ -221,7 +221,7 @@ export async function sendBranchShowcase() {
     for (const path of (p.images ?? []).slice(0, 5)) { const { data } = await supabaseAdmin.storage.from("product-images").download(path); if (data) photos.push(data); }
     const caption = TEMPLATES[(dayNo() + bi) % TEMPLATES.length]!({
       name: p.name, brand: p.brand ? `\n🏷 Brend: ${p.brand}` : "", price: so(Number(p.sale_price_uzs)),
-      desc: p.description ? `${p.description.slice(0, 600)}\n\n` : "", branch: b.name, phone: b.phone ? `\n📞 ${b.phone}` : "",
+      desc: p.description ? `${p.description.slice(0, 600)}\n\n` : "", branch: b.name, phone: `${b.address ? `\n🗺 ${b.address}` : ""}${b.phone ? `\n📞 ${b.phone}` : ""}`,
     });
     for (const c of ch) { await sendPhotos(c.chat_id, photos, caption); sent++; }
   }

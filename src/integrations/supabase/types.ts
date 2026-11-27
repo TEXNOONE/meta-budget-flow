@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       branches: {
         Row: {
+          address: string | null
           created_at: string
           id: string
           is_central: boolean
@@ -23,6 +24,7 @@ export type Database = {
           phone: string | null
         }
         Insert: {
+          address?: string | null
           created_at?: string
           id?: string
           is_central?: boolean
@@ -30,6 +32,7 @@ export type Database = {
           phone?: string | null
         }
         Update: {
+          address?: string | null
           created_at?: string
           id?: string
           is_central?: boolean

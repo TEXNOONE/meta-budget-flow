@@ -22,6 +22,7 @@ function Page() {
   const [sel, setSel] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState<string | null>(null);
+  const [addr, setAddr] = useState<string | null>(null);
   const all = branches.data ?? [];
   const visible = me?.isMgr || me?.role === "warehouse" || me?.role === "accountant" ? all : all.filter((b) => b.id === me?.branchId || b.is_central);
   useEffect(() => { if (!sel && visible[0]) setSel(me?.branchId ?? visible[0].id); }, [visible, sel, me?.branchId]);
@@ -37,8 +38,8 @@ function Page() {
     onError: (e) => toast.error("O'chirib bo'lmadi: filialda hujjatlar bor. " + errMsg(e)),
   });
   const savePhone = useMutation({
-    mutationFn: async () => { const { error } = await supabase.from("branches").update({ phone: phone?.trim() || null }).eq("id", sel); if (error) throw error; },
-    onSuccess: () => { setPhone(null); qc.invalidateQueries({ queryKey: ["branches"] }); toast.success("Telefon saqlandi"); },
+    mutationFn: async () => { const { error } = await supabase.from("branches").update({ phone: (phone ?? cur?.phone ?? "").trim() || null, address: (addr ?? cur?.address ?? "").trim() || null }).eq("id", sel); if (error) throw error; },
+    onSuccess: () => { setPhone(null); setAddr(null); qc.invalidateQueries({ queryKey: ["branches"] }); toast.success("Filial ma'lumotlari saqlandi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const cur = all.find((b) => b.id === sel);
@@ -48,16 +49,17 @@ function Page() {
       <div className="mb-6 flex flex-wrap gap-2">
         {visible.map((b) => (
           <div key={b.id} className={`flex items-center gap-1 rounded-xl border px-3 py-2 text-sm font-semibold transition ${sel === b.id ? "bg-ink text-ink-foreground" : "bg-card"}`}>
-            <button onClick={() => { setSel(b.id); setPhone(null); }}>{b.name}{b.is_central && " ★"}</button>
+            <button onClick={() => { setSel(b.id); setPhone(null); setAddr(null); }}>{b.name}{b.is_central && " ★"}</button>
             {me?.isOwner && !b.is_central && <button aria-label="O'chirish" onClick={() => confirm(`${b.name} o'chirilsinmi?`) && del.mutate(b.id)} className="opacity-60 hover:opacity-100"><Trash2 className="size-3.5" /></button>}
           </div>
         ))}
       </div>
       {me?.isOwner && cur && !cur.is_central && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold">{cur.name} telefoni:</span>
-          <Input className="w-56" placeholder="+998 90 123 45 67" value={phone ?? cur.phone ?? ""} onChange={(e) => setPhone(e.target.value)} />
-          <Button size="sm" variant="ink" disabled={phone === null || savePhone.isPending} onClick={() => savePhone.mutate()}>Saqlash</Button>
+          <span className="text-sm font-semibold">{cur.name}:</span>
+          <Input className="w-52" aria-label="Filial telefoni" placeholder="Telefon: +998 90 123 45 67" value={phone ?? cur.phone ?? ""} onChange={(e) => setPhone(e.target.value)} />
+          <Input className="w-72" aria-label="Filial manzili" placeholder="Manzil: Qo'qon sh., Turkiston ko'chasi 12" value={addr ?? cur.address ?? ""} onChange={(e) => setAddr(e.target.value)} />
+          <Button size="sm" variant="ink" disabled={(phone === null && addr === null) || savePhone.isPending} onClick={() => savePhone.mutate()}>Saqlash</Button>
           <span className="text-xs text-muted-foreground">Telegram kanalidagi tovar e'lonlarida ko'rsatiladi.</span>
         </div>
       )}
