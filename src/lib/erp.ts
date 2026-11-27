@@ -62,3 +62,16 @@ export function monthRange(m: string) {
 
 /** Payroll balance: accrued (salary + bonus/KPI − deduction) minus cash paid out. >0 company owes the employee, <0 employee owes. */
 export const payrollBalance = (accrued: number, paid: number) => accrued - paid;
+
+export type MarkupType = "percent" | "amount";
+/** Sale price from cost + markup: amount adds so'm (5000 + 500 = 5500), percent adds a share (5000 + 12% = 5600). Rounded to whole so'm. */
+export function salePrice(costUZS: number, type: MarkupType, value: number) {
+  return Math.round(type === "amount" ? costUZS + value : costUZS * (1 + value / 100));
+}
+
+/** Valid EAN-13: 12 digits plus a check digit. */
+export function isEan13(code: string) {
+  if (!/^\d{13}$/.test(code)) return false;
+  const s = [...code.slice(0, 12)].reduce((a, d, i) => a + Number(d) * (i % 2 ? 3 : 1), 0);
+  return (10 - (s % 10)) % 10 === Number(code[12]);
+}

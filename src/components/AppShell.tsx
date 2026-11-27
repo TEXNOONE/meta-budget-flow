@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { LayoutDashboard, Truck, ShoppingCart, Warehouse, Store, ScanBarcode, Moon, ClipboardCheck, Wallet, CalendarDays, PiggyBank, FileBarChart, UserCog, LogOut, Package, Boxes, Send } from "lucide-react";
+import { LayoutDashboard, Truck, ShoppingCart, Warehouse, Store, ScanBarcode, Moon, ClipboardCheck, Wallet, CalendarDays, PiggyBank, FileBarChart, UserCog, LogOut, Package, Boxes, Send, Tags } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BRAND } from "@/lib/brand";
 import { ROLE_LABELS, type Role } from "@/lib/erp";
@@ -12,6 +12,7 @@ export const NAV = [
   { to: "/taminotchilar", label: "Ta'minotchilar", icon: Truck, roles: ["owner", "seo"] },
   { to: "/xarid", label: "Xarid", icon: ShoppingCart, roles: ["owner", "seo"] },
   { to: "/tovarlar", label: "Tovarlar", icon: Package, roles: ["owner", "seo", "warehouse"] },
+  { to: "/narxlar", label: "Narxlar ro'yxati", icon: Tags, roles: ["owner", "seo"] },
   { to: "/ombor", label: "Markaziy ombor", icon: Warehouse, roles: ALL },
   { to: "/filiallar", label: "Filiallar", icon: Store, roles: ALL },
   { to: "/pos", label: "POS kassa", icon: ScanBarcode, roles: ["owner", "seo", "cashier", "branch_manager"] },

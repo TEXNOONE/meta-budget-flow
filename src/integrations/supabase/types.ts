@@ -514,14 +514,20 @@ export type Database = {
       product_costs: {
         Row: {
           cost_usd: number
+          markup_type: string
+          markup_value: number
           product_id: string
         }
         Insert: {
           cost_usd?: number
+          markup_type?: string
+          markup_value?: number
           product_id: string
         }
         Update: {
           cost_usd?: number
+          markup_type?: string
+          markup_value?: number
           product_id?: string
         }
         Relationships: [
@@ -536,6 +542,8 @@ export type Database = {
       }
       products: {
         Row: {
+          barcode: string | null
+          brand: string | null
           created_at: string
           id: string
           name: string
@@ -544,6 +552,8 @@ export type Database = {
           unit: string
         }
         Insert: {
+          barcode?: string | null
+          brand?: string | null
           created_at?: string
           id?: string
           name: string
@@ -552,6 +562,8 @@ export type Database = {
           unit?: string
         }
         Update: {
+          barcode?: string | null
+          brand?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -851,24 +863,42 @@ export type Database = {
       }
       suppliers: {
         Row: {
+          address: string | null
+          bank_account: string | null
+          contact_person: string | null
           created_at: string
+          email: string | null
           id: string
+          inn: string | null
           name: string
           notes: string | null
+          payment_terms: string | null
           phone: string | null
         }
         Insert: {
+          address?: string | null
+          bank_account?: string | null
+          contact_person?: string | null
           created_at?: string
+          email?: string | null
           id?: string
+          inn?: string | null
           name: string
           notes?: string | null
+          payment_terms?: string | null
           phone?: string | null
         }
         Update: {
+          address?: string | null
+          bank_account?: string | null
+          contact_person?: string | null
           created_at?: string
+          email?: string | null
           id?: string
+          inn?: string | null
           name?: string
           notes?: string | null
+          payment_terms?: string | null
           phone?: string | null
         }
         Relationships: []
@@ -1220,6 +1250,7 @@ export type Database = {
         Returns: string
       }
       current_rate: { Args: never; Returns: number }
+      gen_barcode: { Args: never; Returns: string }
       has_erp: {
         Args: { _r: Database["public"]["Enums"]["erp_role"][] }
         Returns: boolean

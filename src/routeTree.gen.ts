@@ -19,6 +19,7 @@ import { Route as AuthenticatedHisobotRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedInventarizatsiyaRouteImport } from './routes/_authenticated/inventarizatsiya'
 import { Route as AuthenticatedInvestitsiyaRouteImport } from './routes/_authenticated/investitsiya'
 import { Route as AuthenticatedKunYakuniRouteImport } from './routes/_authenticated/kun-yakuni'
+import { Route as AuthenticatedNarxlarRouteImport } from './routes/_authenticated/narxlar'
 import { Route as AuthenticatedOmborRouteImport } from './routes/_authenticated/ombor'
 import { Route as AuthenticatedPosRouteImport } from './routes/_authenticated/pos'
 import { Route as AuthenticatedPulOqimiRouteImport } from './routes/_authenticated/pul-oqimi'
@@ -79,6 +80,11 @@ const AuthenticatedInvestitsiyaRoute =
 const AuthenticatedKunYakuniRoute = AuthenticatedKunYakuniRouteImport.update({
   id: '/kun-yakuni',
   path: '/kun-yakuni',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedNarxlarRoute = AuthenticatedNarxlarRouteImport.update({
+  id: '/narxlar',
+  path: '/narxlar',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedOmborRoute = AuthenticatedOmborRouteImport.update({
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/inventarizatsiya': typeof AuthenticatedInventarizatsiyaRoute
   '/investitsiya': typeof AuthenticatedInvestitsiyaRoute
   '/kun-yakuni': typeof AuthenticatedKunYakuniRoute
+  '/narxlar': typeof AuthenticatedNarxlarRoute
   '/ombor': typeof AuthenticatedOmborRoute
   '/pos': typeof AuthenticatedPosRoute
   '/pul-oqimi': typeof AuthenticatedPulOqimiRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/inventarizatsiya': typeof AuthenticatedInventarizatsiyaRoute
   '/investitsiya': typeof AuthenticatedInvestitsiyaRoute
   '/kun-yakuni': typeof AuthenticatedKunYakuniRoute
+  '/narxlar': typeof AuthenticatedNarxlarRoute
   '/ombor': typeof AuthenticatedOmborRoute
   '/pos': typeof AuthenticatedPosRoute
   '/pul-oqimi': typeof AuthenticatedPulOqimiRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/_authenticated/inventarizatsiya': typeof AuthenticatedInventarizatsiyaRoute
   '/_authenticated/investitsiya': typeof AuthenticatedInvestitsiyaRoute
   '/_authenticated/kun-yakuni': typeof AuthenticatedKunYakuniRoute
+  '/_authenticated/narxlar': typeof AuthenticatedNarxlarRoute
   '/_authenticated/ombor': typeof AuthenticatedOmborRoute
   '/_authenticated/pos': typeof AuthenticatedPosRoute
   '/_authenticated/pul-oqimi': typeof AuthenticatedPulOqimiRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/inventarizatsiya'
     | '/investitsiya'
     | '/kun-yakuni'
+    | '/narxlar'
     | '/ombor'
     | '/pos'
     | '/pul-oqimi'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/inventarizatsiya'
     | '/investitsiya'
     | '/kun-yakuni'
+    | '/narxlar'
     | '/ombor'
     | '/pos'
     | '/pul-oqimi'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/_authenticated/inventarizatsiya'
     | '/_authenticated/investitsiya'
     | '/_authenticated/kun-yakuni'
+    | '/_authenticated/narxlar'
     | '/_authenticated/ombor'
     | '/_authenticated/pos'
     | '/_authenticated/pul-oqimi'
@@ -346,6 +358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedKunYakuniRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/narxlar': {
+      id: '/_authenticated/narxlar'
+      path: '/narxlar'
+      fullPath: '/narxlar'
+      preLoaderRoute: typeof AuthenticatedNarxlarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/ombor': {
       id: '/_authenticated/ombor'
       path: '/ombor'
@@ -426,6 +445,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInventarizatsiyaRoute: typeof AuthenticatedInventarizatsiyaRoute
   AuthenticatedInvestitsiyaRoute: typeof AuthenticatedInvestitsiyaRoute
   AuthenticatedKunYakuniRoute: typeof AuthenticatedKunYakuniRoute
+  AuthenticatedNarxlarRoute: typeof AuthenticatedNarxlarRoute
   AuthenticatedOmborRoute: typeof AuthenticatedOmborRoute
   AuthenticatedPosRoute: typeof AuthenticatedPosRoute
   AuthenticatedPulOqimiRoute: typeof AuthenticatedPulOqimiRoute
@@ -444,6 +464,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInventarizatsiyaRoute: AuthenticatedInventarizatsiyaRoute,
   AuthenticatedInvestitsiyaRoute: AuthenticatedInvestitsiyaRoute,
   AuthenticatedKunYakuniRoute: AuthenticatedKunYakuniRoute,
+  AuthenticatedNarxlarRoute: AuthenticatedNarxlarRoute,
   AuthenticatedOmborRoute: AuthenticatedOmborRoute,
   AuthenticatedPosRoute: AuthenticatedPosRoute,
   AuthenticatedPulOqimiRoute: AuthenticatedPulOqimiRoute,

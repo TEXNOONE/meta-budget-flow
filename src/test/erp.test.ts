@@ -36,3 +36,13 @@ describe("MTG business rules", () => {
     expect(payrollBalance(3000000, 3500000)).toBe(-500000);
   });
 });
+
+import { salePrice, isEan13 } from "@/lib/erp";
+describe("price list markup", () => {
+  it("adds a fixed so'm markup", () => expect(salePrice(5000, "amount", 500)).toBe(5500));
+  it("adds a percent markup", () => expect(salePrice(5000, "percent", 12)).toBe(5600));
+});
+describe("barcode", () => {
+  it("accepts a valid EAN-13", () => expect(isEan13("4006381333931")).toBe(true));
+  it("rejects a wrong check digit", () => expect(isEan13("4006381333932")).toBe(false));
+});
