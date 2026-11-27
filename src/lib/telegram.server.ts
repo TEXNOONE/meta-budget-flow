@@ -23,7 +23,11 @@ export async function tg(method: string, body: unknown, tok?: string) {
   if (!r.ok || !j.ok) console.error(`Telegram ${method} failed [${r.status}]: ${j.description}`);
   return j;
 }
-const send = (chat_id: number | string, text: string, reply_markup?: unknown) => tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup });
+/** Accepts "-100123", "@kanal" or a forum topic "-100123_4" (chat id + topic id). */
+const send = (target: number | string, text: string, reply_markup?: unknown) => {
+  const m = /^(-?\d+)_(\d+)$/.exec(String(target));
+  return tg("sendMessage", m ? { chat_id: m[1], message_thread_id: Number(m[2]), text, parse_mode: "HTML", reply_markup } : { chat_id: target, text, parse_mode: "HTML", reply_markup });
+};
 
 const fmt = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
 const so = (n: number) => `${fmt(n)} so'm`;

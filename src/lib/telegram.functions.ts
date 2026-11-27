@@ -55,7 +55,7 @@ export const saveTelegramToken = createServerFn({ method: "POST" })
 
 export const addTelegramChannel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ key: z.string().max(60).regex(/^(branch:[0-9a-f-]{36}|[a-z_]+)$/), chatId: z.string().trim().max(64).regex(/^(-?\d+|@\w{4,})$/, "Kanal ID -100… yoki @kanal ko'rinishida bo'lsin") }).parse(d))
+  .inputValidator((d) => z.object({ key: z.string().max(60).regex(/^(branch:[0-9a-f-]{36}|[a-z_]+)$/), chatId: z.string().trim().max(64).regex(/^(-?\d+(_\d+)?|@\w{4,})$/, "Kanal ID -100…, -100…_mavzu yoki @kanal ko'rinishida bo'lsin") }).parse(d))
   .handler(async ({ data, context }) => {
     await assertOwner(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

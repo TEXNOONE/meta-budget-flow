@@ -14,7 +14,12 @@ export const useStock = (branchId: string) => useQuery({
   queryFn: async () => (await supabase.from("stock").select("qty, product_id, products(name, unit, sale_price_uzs, sku)").eq("branch_id", branchId)).data ?? [],
 });
 
-export const errMsg = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e));
+export const errMsg = (e: unknown) => {
+  const m = e instanceof Error ? e.message : (e as { message?: string })?.message ?? String(e);
+  // Validation errors arrive as a JSON list of issues; show only the human message.
+  try { const j = JSON.parse(m); if (Array.isArray(j) && j[0]?.message) return String(j[0].message); } catch { /* plain text */ }
+  return m;
+};
 
 export function Panel({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }) {
   return (

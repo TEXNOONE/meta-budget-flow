@@ -37,7 +37,7 @@ function Row({ k, label, items, head }: { k: string; label: string; head?: React
         </div>
       ))}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        <Input value={v} placeholder="-1001234567890 yoki @kanal" onChange={(e) => setV(e.target.value)} />
+        <Input value={v} placeholder="-1001234567890, -100…_mavzu yoki @kanal" onChange={(e) => setV(e.target.value)} />
         <Button size="sm" variant="ink" disabled={!v.trim() || add.isPending} onClick={() => add.mutate()}><Plus /> Qo'shish</Button>
       </div>
     </div>
