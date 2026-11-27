@@ -311,7 +311,7 @@ export const REPORTS: { value: string; label: string }[] = [
   { value: "cash", label: "Kassa balansi" }, { value: "branches", label: "Filial kassalari" }, { value: "purchases", label: "Xarid hujjatlari" },
   { value: "payroll", label: "Ish haqi tabeli" }, { value: "stock", label: "Ombor qoldig'i" },
   { value: "expenses", label: "Bugungi chiqimlar" }, { value: "advances", label: "Avanslar (berilgan pul)" }, { value: "owed", label: "Haqdorlik" },
-  { value: "debts", label: "Qarzdorlik" }, { value: "daily_pdf", label: "Kunlik PDF hisobot (har kuni 8:30)" }, { value: "branch_stock", label: "Filiallardagi tovar qoldig'i" },
+  { value: "debts", label: "Qarzdorlik" }, { value: "suppliers", label: "Ta'minotchilar (qarz / to'lov)" }, { value: "daily_pdf", label: "Kunlik PDF hisobot (har kuni 8:30)" }, { value: "branch_stock", label: "Filiallardagi tovar qoldig'i" },
 ];
 const OWNER_VIEW: Me = { userId: "", name: "", role: "owner", branchId: null };
 const SECTION_FN: Record<string, (me: Me) => Promise<string>> = {

@@ -80,11 +80,29 @@ async function branchNames() {
   return new Map((data ?? []).map((b) => [b.id, b.name]));
 }
 
+// ---------- supplier balance ----------
+type Bal = { currency: string; purchased: number; paid: number; balance: number };
+async function supplierBalance(id: string): Promise<Bal[]> {
+  const [{ data: p }, { data: d }] = await Promise.all([
+    supabaseAdmin.from("purchases").select("currency,total,paid").eq("supplier_id", id).eq("status", "posted"),
+    supabaseAdmin.from("cash_docs").select("currency,amount,kind").eq("supplier_id", id),
+  ]);
+  const m = new Map<string, Bal>();
+  const g = (c: string) => m.get(c) ?? (m.set(c, { currency: c, purchased: 0, paid: 0, balance: 0 }), m.get(c)!);
+  for (const x of p ?? []) { const b = g(x.currency); b.purchased += Number(x.total); b.paid += Number(x.paid ?? x.total); }
+  for (const x of d ?? []) { const b = g(x.currency); b.paid += (x.kind === "out" ? 1 : -1) * Number(x.amount); }
+  for (const b of m.values()) b.balance = b.purchased - b.paid;
+  return [...m.values()];
+}
+const balWord = (b: Bal) => (b.balance > 0 ? `qarzimiz ${money(b.balance, b.currency)}` : b.balance < 0 ? `haqdormiz ${money(-b.balance, b.currency)}` : "hisob-kitob yopiq");
+const balText = (bs: Bal[]) => (bs.length ? `\n\n📒 Umumiy holat: ${bs.map(balWord).join(", ")}` : "");
+const balLines = (bs: Bal[]): Line[] => (bs.length ? [{ h: "Ta'minotchi bilan umumiy hisob" }, ...bs.map((b) => `${b.currency}: xarid ${money(b.purchased, b.currency)}, to'langan ${money(b.paid, b.currency)} - ${balWord(b)}`)] : []);
+
 // ---------- real-time event PDFs ----------
 export type EventKind = "sale" | "purchase" | "cash_doc" | "transfer" | "inventory" | "shift";
 type Built = { title: string; reports: string[]; extra?: string[]; lines: Line[]; caption: string; createdBy: string | null; createdAt: string };
 
-async function buildEvent(kind: EventKind, id: string): Promise<Built | null> {
+export async function buildEvent(kind: EventKind, id: string): Promise<Built | null> {
   const names = await branchNames();
   if (kind === "sale") {
     const { data: s } = await supabaseAdmin.from("sales").select("*, sale_items(qty,price_uzs,products(name,unit))").eq("id", id).maybeSingle();
@@ -97,13 +115,21 @@ async function buildEvent(kind: EventKind, id: string): Promise<Built | null> {
     const { data: p } = await supabaseAdmin.from("purchases").select("*, purchase_items(qty,price,products(name,unit))").eq("id", id).maybeSingle();
     if (!p) return null;
     const { data: sup } = p.supplier_id ? await supabaseAdmin.from("suppliers").select("name").eq("id", p.supplier_id).maybeSingle() : { data: null };
-    return { title: "Xarid hujjati", reports: ["purchases"], createdBy: p.created_by, createdAt: p.created_at, caption: `📥 <b>Yangi xarid</b> — ${sup?.name ?? ""}\n${money(Number(p.total), p.currency)}`,
+    const paid = Number(p.paid ?? p.total), debt = Number(p.total) - paid;
+    const bal = p.supplier_id ? await supplierBalance(p.supplier_id) : [];
+    return { title: "Xarid hujjati", reports: ["purchases", "suppliers"], createdBy: p.created_by, createdAt: p.created_at, caption: `📥 <b>Yangi xarid</b> — ${sup?.name ?? ""}\nJami: ${money(Number(p.total), p.currency)}\nTo'landi: ${money(paid, p.currency)}${debt > 0 ? `\n❗ Qarz: ${money(debt, p.currency)}` : ""}${balText(bal)}`,
       lines: [{ h: `Ta'minotchi: ${sup?.name ?? "-"}` }, `Sana: ${p.date}   Valyuta: ${p.currency}   Kurs: ${fmt(Number(p.rate))}`, ...(p.note ? [`Izoh: ${p.note}`] : []), { h: "Tovarlar" },
-        ...p.purchase_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""} x ${money(Number(i.price), p.currency)} = ${money(Number(i.qty) * Number(i.price), p.currency)}`), { b: `Jami: ${money(Number(p.total), p.currency)}` }, "Tovarlar markaziy omborga kirim qilindi."] };
+        ...p.purchase_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""} x ${money(Number(i.price), p.currency)} = ${money(Number(i.qty) * Number(i.price), p.currency)}`), { b: `Jami: ${money(Number(p.total), p.currency)}` }, `To'langan: ${money(paid, p.currency)}`, ...(debt > 0 ? [{ b: `Qarz (to'lanmagan): ${money(debt, p.currency)}` }] : []), ...balLines(bal), "Tovarlar markaziy omborga kirim qilindi."] };
   }
   if (kind === "cash_doc") {
-    const { data: d } = await supabaseAdmin.from("cash_docs").select("*, employees(name)").eq("id", id).maybeSingle();
+    const { data: d } = await supabaseAdmin.from("cash_docs").select("*, employees(name), suppliers(name)").eq("id", id).maybeSingle();
     if (!d) return null;
+    if (d.supplier_id) {
+      const bal = await supplierBalance(d.supplier_id), out = d.kind === "out";
+      return { title: out ? "Ta'minotchiga to'lov" : "Ta'minotchidan qaytim", reports: ["suppliers"], createdBy: d.created_by, createdAt: d.created_at,
+        caption: `${out ? "💸 <b>Ta'minotchiga to'lov</b>" : "💰 <b>Ta'minotchidan qaytim</b>"} — ${d.suppliers?.name ?? ""}\n${money(Number(d.amount), d.currency)}${balText(bal)}`,
+        lines: [{ h: `Ta'minotchi: ${d.suppliers?.name ?? ""}` }, `Sana: ${d.date}`, ...(d.note ? [`Izoh: ${d.note}`] : []), { b: `Summa: ${money(Number(d.amount), d.currency)}` }, ...balLines(bal)] };
+    }
     const pay = d.category === "ish haqi", out = d.kind === "out";
     return { title: out ? "Chiqim hujjati" : "Kirim hujjati", reports: out ? (pay ? ["advances", "payroll"] : ["expenses"]) : ["cash"], createdBy: d.created_by, createdAt: d.created_at,
       caption: `${out ? "💸 <b>Chiqim</b>" : "💰 <b>Kirim</b>"} — ${d.category}\n${money(Number(d.amount), d.currency)}${d.employees?.name ? `\n${d.employees.name}` : ""}`,

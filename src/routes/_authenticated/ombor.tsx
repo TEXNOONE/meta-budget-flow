@@ -5,6 +5,7 @@ import { Send } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyEvent } from "@/lib/telegram.functions";
+import { DocPdf } from "@/components/DocPdf";
 import { AppShell, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, LinesEditor, Panel, Table, errMsg, useBranches, useStock, validLines, type Line } from "@/components/erp";
@@ -61,7 +62,7 @@ function Page() {
             {(transfers.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">Hali jo'natma yo'q.</p>}
             {(transfers.data ?? []).map((t) => (
               <div key={t.id} className="rounded-xl border p-3 text-sm">
-                <p className="font-semibold">{bName.get(t.from_branch)} → {bName.get(t.to_branch)} <span className="text-xs font-normal text-muted-foreground">{t.date}</span></p>
+                <div className="flex items-start justify-between gap-2"><p className="font-semibold">{bName.get(t.from_branch)} → {bName.get(t.to_branch)} <span className="text-xs font-normal text-muted-foreground">{t.date}</span></p><DocPdf kind="transfer" id={t.id} /></div>
                 <p className="text-xs text-muted-foreground">{t.transfer_items.map((i) => `${i.products?.name} × ${Number(i.qty)}`).join(", ")}</p>
               </div>
             ))}

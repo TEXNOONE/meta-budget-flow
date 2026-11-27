@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyShiftClosed } from "@/lib/telegram.functions";
+import { DocPdf } from "@/components/DocPdf";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, Panel, Table, errMsg, useBranches, useOpenShift } from "@/components/erp";
@@ -69,7 +70,7 @@ function Page() {
       )}
       {branch && !shift.data && <p className="mb-4 text-muted-foreground">Ochiq smena yo'q.</p>}
       <h2 className="mb-3 mt-6 font-display text-lg font-bold">Kunlik sotuv hisobotlari</h2>
-      <Table head={["Sana", "Filial", "Cheklar", "Naqd", "Karta", "Jami sotuv", "Kutilgan naqd", "Haqiqiy qoldiq", "Farq"]} empty={(history.data ?? []).length === 0}>
+      <Table head={["Sana", "Filial", "Cheklar", "Naqd", "Karta", "Jami sotuv", "Kutilgan naqd", "Haqiqiy qoldiq", "Farq", ""]} empty={(history.data ?? []).length === 0}>
         {(history.data ?? []).map((s) => {
           const exp = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
           const diff = Number(s.closing_cash ?? 0) - exp;
@@ -84,6 +85,7 @@ function Page() {
               <td className="p-3">{fmtUZS(exp)}</td>
               <td className="p-3 font-semibold">{fmtUZS(Number(s.closing_cash ?? 0))}</td>
               <td className={`p-3 font-semibold ${diff < 0 ? "text-destructive" : ""}`}>{fmtUZS(diff)}</td>
+              <td className="p-1"><DocPdf kind="shift" id={s.id} /></td>
             </tr>
           );
         })}

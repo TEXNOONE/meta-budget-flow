@@ -54,6 +54,7 @@ export type Database = {
           id: string
           kind: string
           note: string | null
+          supplier_id: string | null
         }
         Insert: {
           amount: number
@@ -67,6 +68,7 @@ export type Database = {
           id?: string
           kind: string
           note?: string | null
+          supplier_id?: string | null
         }
         Update: {
           amount?: number
@@ -80,6 +82,7 @@ export type Database = {
           id?: string
           kind?: string
           note?: string | null
+          supplier_id?: string | null
         }
         Relationships: [
           {
@@ -94,6 +97,13 @@ export type Database = {
             columns: ["employee_id"]
             isOneToOne: false
             referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_docs_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
             referencedColumns: ["id"]
           },
         ]
@@ -662,6 +672,7 @@ export type Database = {
           date: string
           id: string
           note: string | null
+          paid: number | null
           rate: number
           status: string
           supplier_id: string | null
@@ -674,6 +685,7 @@ export type Database = {
           date?: string
           id?: string
           note?: string | null
+          paid?: number | null
           rate?: number
           status?: string
           supplier_id?: string | null
@@ -686,6 +698,7 @@ export type Database = {
           date?: string
           id?: string
           note?: string | null
+          paid?: number | null
           rate?: number
           status?: string
           supplier_id?: string | null
@@ -1289,6 +1302,16 @@ export type Database = {
         Returns: string
       }
       post_purchase: { Args: { _id: string }; Returns: undefined }
+      supplier_balances: {
+        Args: never
+        Returns: {
+          balance: number
+          currency: string
+          paid: number
+          purchased: number
+          supplier_id: string
+        }[]
+      }
       supplier_names: {
         Args: never
         Returns: {

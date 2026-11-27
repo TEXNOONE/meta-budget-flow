@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyEvent } from "@/lib/telegram.functions";
+import { DocPdf } from "@/components/DocPdf";
 import { AppShell, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, Panel, Table, errMsg, useBranches, useStock } from "@/components/erp";
@@ -67,7 +68,7 @@ function Page() {
             const short = i.inventory_items.filter((x) => Number(x.counted_qty) < Number(x.system_qty));
             return (
               <div key={i.id} className="rounded-xl border p-3 text-sm">
-                <p className="font-semibold">{bName.get(i.branch_id)} <span className="text-xs font-normal text-muted-foreground">{i.date}</span></p>
+                <div className="flex items-start justify-between gap-2"><p className="font-semibold">{bName.get(i.branch_id)} <span className="text-xs font-normal text-muted-foreground">{i.date}</span></p><DocPdf kind="inventory" id={i.id} /></div>
                 <p className="text-xs text-muted-foreground">{i.inventory_items.length} ta tovar sanaldi{short.length > 0 && ` · kamomad: ${short.map((x) => `${x.products?.name} (${fmtNum(Number(x.counted_qty) - Number(x.system_qty))})`).join(", ")}`}</p>
               </div>
             );

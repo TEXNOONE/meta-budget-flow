@@ -120,6 +120,13 @@
       "when": 1795803522025,
       "tag": "0016_branch_address",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795803941916,
+      "tag": "0017_supplier_payments",
+      "breakpoints": true
     }
   ]
 }

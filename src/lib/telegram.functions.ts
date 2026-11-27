@@ -20,6 +20,22 @@ export const notifyEvent = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const getDocPdf = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ kind: z.enum(["sale", "purchase", "cash_doc", "transfer", "inventory", "shift"]), id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: mgr } = await context.supabase.rpc("is_mgr");
+    const { data: staff } = await context.supabase.rpc("is_staff");
+    if (!staff) throw new Error("Ruxsat yo'q");
+    if (data.kind === "purchase" && !mgr) throw new Error("Ruxsat yo'q");
+    const { buildEvent, buildPdf } = await import("./telegram-events.server");
+    const e = await buildEvent(data.kind, data.id);
+    if (!e) throw new Error("Hujjat topilmadi");
+    if (!mgr && e.createdBy && e.createdBy !== context.userId) throw new Error("Ruxsat yo'q");
+    const bytes = await buildPdf(e.title, e.createdAt.slice(0, 16).replace("T", " "), e.lines);
+    return { base64: Buffer.from(bytes).toString("base64"), filename: `${e.title.replace(/[^A-Za-z0-9]+/g, "_")}_${e.createdAt.slice(0, 10)}.pdf` };
+  });
+
 async function assertOwner(ctx: { supabase: any; userId: string }) {
   const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "super_admin" });
   if (!data) throw new Error("Ruxsat yo'q");

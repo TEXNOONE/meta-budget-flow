@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyEvent } from "@/lib/telegram.functions";
+import { DocPdf } from "@/components/DocPdf";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, CURRENCIES, Panel, Pick, Table, errMsg, useBranches, useRate } from "@/components/erp";
@@ -80,7 +81,7 @@ function Page() {
             <td className="p-3 font-semibold">{d.kind === "in" ? "+" : "−"}{fmtMoney(Number(d.amount), d.currency)}</td>
             <td className="p-3 text-xs">{d.branch_id ? bName.get(d.branch_id) : "Markaz"}</td>
             <td className="p-3 text-xs text-muted-foreground">{d.employee_id && <span className="font-semibold text-foreground">{(emps.data ?? []).find((e) => e.id === d.employee_id)?.name} · </span>}{d.note ?? "—"}</td>
-            <td className="p-3">{me?.isOwner && <Button size="icon" variant="ghost" onClick={() => confirm("O'chirilsinmi?") && del.mutate(d.id)}><Trash2 /></Button>}</td>
+            <td className="p-3 whitespace-nowrap"><DocPdf kind="cash_doc" id={d.id} />{me?.isOwner && <Button size="icon" variant="ghost" onClick={() => confirm("O'chirilsinmi?") && del.mutate(d.id)}><Trash2 /></Button>}</td>
           </tr>
         ))}
       </Table>
