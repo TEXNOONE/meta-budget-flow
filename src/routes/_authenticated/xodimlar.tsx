@@ -30,7 +30,7 @@ function Page() {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(blank);
   const [edit, setEdit] = useState<Record<string, { phone: string; role: string; branch: string }>>({});
-  const refresh = () => qc.invalidateQueries({ queryKey: ["staff-list"] });
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["staff-list"] }); qc.invalidateQueries({ queryKey: ["employees"] }); };
   const add = useMutation({
     mutationFn: async () => {
       if (!f.role) throw new Error("Lavozimni tanlang");

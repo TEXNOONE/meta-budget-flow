@@ -66,6 +66,13 @@ export const updateStaff = createServerFn({ method: "POST" })
     await supabaseAdmin.from("profiles").update({ phone }).eq("id", data.userId);
     const { error } = await supabaseAdmin.from("staff").upsert({ user_id: data.userId, role: data.role, branch_id: data.role === "seo" ? null : data.branchId });
     if (error) throw new Error("Saqlab bo'lmadi");
+    const emp = { position: ROLE_LABELS[data.role], branch_id: data.role === "seo" ? null : data.branchId };
+    const { data: ex } = await supabaseAdmin.from("employees").select("id").eq("user_id", data.userId).maybeSingle();
+    if (ex) await supabaseAdmin.from("employees").update(emp).eq("id", ex.id);
+    else {
+      const { data: p } = await supabaseAdmin.from("profiles").select("full_name,email").eq("id", data.userId).maybeSingle();
+      await supabaseAdmin.from("employees").insert({ ...emp, user_id: data.userId, name: p?.full_name || p?.email || "Xodim" });
+    }
     return { ok: true };
   });
 
