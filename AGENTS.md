@@ -27,3 +27,4 @@
 - Supplier debt: `purchases.paid` (null = fully paid) — `post_purchase` books only the paid part to cash; later payments/refunds are `cash_docs` (category xarid) with `supplier_id`. Balance = purchased − paid − linked payments, per currency, via `supplier_balances()` (mgr only); >0 we owe, <0 supplier owes us.
 - Document PDFs: `getDocPdf` reuses `buildEvent`+`buildPdf` so printed/downloaded PDFs match the Telegram ones; purchases mgr-only, others creator or mgr.
 - POS returns are negative `sales` rows (`return_of` = original sale, negative price_uzs/cogs) via `return_sale()` in the current open shift — so revenue, cash and profit reports net out returns automatically.
+- New staff (createStaff) automatically get an `employees` row (user_id link) so payroll needs no manual add.

@@ -1,3 +1,4 @@
+import { ROLE_LABELS } from "@/lib/erp";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -46,6 +47,7 @@ export const createStaff = createServerFn({ method: "POST" })
     await supabaseAdmin.from("profiles").update({ phone, full_name: data.name, activated: false }).eq("id", u.user.id);
     const { error: e2 } = await supabaseAdmin.from("staff").insert({ user_id: u.user.id, role: data.role, branch_id: data.role === "seo" ? null : data.branchId });
     if (e2) throw new Error("Lavozimni saqlab bo'lmadi");
+    await supabaseAdmin.from("employees").insert({ user_id: u.user.id, name: data.name, position: ROLE_LABELS[data.role], branch_id: data.role === "seo" ? null : data.branchId });
     return { ok: true };
   });
 

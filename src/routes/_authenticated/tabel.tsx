@@ -63,7 +63,7 @@ function Page() {
   return (
     <AppShell title="Ish haqi tabeli" roles={["owner", "seo", "accountant"]} actions={<>
       <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" />
-      <Button variant="hero" onClick={() => setOpen(true)}><Plus /> Xodim qo'shish</Button>
+      <span className="text-xs text-muted-foreground">Xodimlar «Xodimlar va rollar» bo'limidan avtomatik qo'shiladi</span>
     </>}>
       <p className="mb-4 text-sm text-muted-foreground">Kassadan «ish haqi» kategoriyasida xodimga berilgan pul shu oyning «Berilgan» ustuniga avtomatik yoziladi. Qoldiq musbat bo'lsa — xodim haqdor, manfiy bo'lsa — xodim qarzdor.</p>
       <Table head={["Xodim", "Filial", "Kunlik stavka", "Ishlagan kun", "Bonus / KPI", "Ushlanma", "Hisoblangan", "Berilgan", "Qoldiq", ""]} empty={rows.length === 0}>
