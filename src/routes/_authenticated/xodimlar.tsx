@@ -83,7 +83,7 @@ function Page() {
               <td className="p-3"><Input className="h-9 w-44" value={v.phone} placeholder="+998…" onChange={(e) => set("phone", e.target.value)} /></td>
               <td className="p-3"><Pick value={v.role} onChange={(x) => set("role", x)} options={STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} placeholder="Lavozim yo'q" className="w-48" /></td>
               <td className="p-3">{v.role === "seo" ? <span className="text-xs text-muted-foreground">Barcha filiallar va markaziy ombor</span> : <BranchPick value={v.branch} onChange={(x) => set("branch", x)} className="w-44" />}</td>
-              <td className="p-3 text-xs">{u.activated ? "Parol o'rnatgan" : <span className="text-primary">Kutilmoqda</span>}</td>
+              <td className="p-3 text-xs"><span className="font-semibold text-emerald-600">Faol</span>{!u.activated && <span className="block text-[11px] text-muted-foreground">«Birinchi kirish»da parol o'rnatadi</span>}</td>
               <td className="p-3 whitespace-nowrap">
                 <Button size="sm" variant="ink" disabled={!edit[u.id] || save.isPending} onClick={() => save.mutate(u.id)}>Saqlash</Button>
                 <Button size="icon" variant="ghost" aria-label="O'chirish" onClick={() => confirm(`${u.email} butunlay o'chirilsinmi?`) && del.mutate(u.id)}><Trash2 /></Button>

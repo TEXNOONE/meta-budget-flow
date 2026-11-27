@@ -30,7 +30,7 @@ export type Me = { id: string; email: string | undefined; role: Role | null; bra
 
 export function useMe() {
   return useQuery({
-    queryKey: ["me"],
+    queryKey: ["me"], staleTime: 5 * 60_000,
     queryFn: async (): Promise<Me> => {
       const { data } = await supabase.auth.getUser();
       const u = data.user!;
