@@ -1,0 +1,227 @@
+import { createHash, timingSafeEqual } from "crypto";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { normalizePhone } from "./phone";
+import { ROLE_LABELS, NON_EXPENSE, cashBalance, monthRange, netProfit, payroll, payrollBalance, toUZS, type Role } from "./erp";
+
+const token = () => {
+  const t = process.env["TELEGRAM_BOT_TOKEN"];
+  if (!t) throw new Error("TELEGRAM_BOT_TOKEN is not configured");
+  return t;
+};
+export const webhookSecret = () => createHash("sha256").update(`telegram-webhook:${token()}`).digest("base64url");
+export function checkSecret(actual: string) {
+  const a = Buffer.from(actual), b = Buffer.from(webhookSecret());
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function tg(method: string, body: unknown) {
+  const r = await fetch(`https://api.telegram.org/bot${token()}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) console.error(`Telegram ${method} failed [${r.status}]: ${await r.text()}`);
+}
+const send = (chat_id: number, text: string, reply_markup?: unknown) => tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_markup });
+
+const fmt = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
+const so = (n: number) => `${fmt(n)} so'm`;
+const tashkentToday = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+const dayStartISO = () => new Date(`${tashkentToday()}T00:00:00+05:00`).toISOString();
+const curMonth = () => tashkentToday().slice(0, 7);
+
+type Me = { userId: string; name: string; role: Role; branchId: string | null };
+
+async function whoAmI(userId: string): Promise<Me | null> {
+  const [{ data: own }, { data: st }, { data: p }] = await Promise.all([
+    supabaseAdmin.from("user_roles").select("role").eq("user_id", userId).eq("role", "super_admin").maybeSingle(),
+    supabaseAdmin.from("staff").select("role,branch_id").eq("user_id", userId).maybeSingle(),
+    supabaseAdmin.from("profiles").select("full_name,email").eq("id", userId).maybeSingle(),
+  ]);
+  const role: Role | null = own ? "owner" : (st?.role as Role | undefined) ?? null;
+  if (!role) return null;
+  return { userId, name: p?.full_name || p?.email || "", role, branchId: role === "owner" || role === "seo" ? null : st?.branch_id ?? null };
+}
+
+const B = {
+  today: "📊 Bugungi savdo", month: "📅 Oylik hisobot", cash: "💰 Kassa balansi", branches: "🏪 Filial kassalari",
+  purchases: "🧾 Xarid hujjatlari", payroll: "👥 Ish haqi tabeli", stock: "📦 Ombor qoldig'i", mine: "🙋 Mening ish haqim",
+};
+const isMgr = (r: Role) => r === "owner" || r === "seo";
+function menuFor(r: Role): string[] {
+  if (isMgr(r)) return [B.today, B.month, B.cash, B.branches, B.purchases, B.payroll, B.stock, B.mine];
+  if (r === "accountant") return [B.today, B.month, B.cash, B.branches, B.payroll, B.mine];
+  if (r === "branch_manager") return [B.today, B.branches, B.stock, B.mine];
+  if (r === "cashier") return [B.today, B.branches, B.mine];
+  return [B.stock, B.mine];
+}
+const keyboard = (items: string[]) => {
+  const rows: { text: string }[][] = [];
+  for (let i = 0; i < items.length; i += 2) rows.push(items.slice(i, i + 2).map((text) => ({ text })));
+  return { keyboard: rows, resize_keyboard: true };
+};
+
+async function branchNames() {
+  const { data } = await supabaseAdmin.from("branches").select("id,name,is_central");
+  return new Map((data ?? []).map((b) => [b.id, b.name]));
+}
+async function rate() {
+  const { data } = await supabaseAdmin.from("exchange_rates").select("rate").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  return Number(data?.rate ?? 12800);
+}
+
+async function todaySales(me: Me) {
+  let q = supabaseAdmin.from("sales").select("branch_id,total_uzs,payment").gte("created_at", dayStartISO());
+  if (me.branchId && !["accountant"].includes(me.role)) q = q.eq("branch_id", me.branchId);
+  const [{ data }, names] = await Promise.all([q, branchNames()]);
+  const by = new Map<string, { cash: number; card: number; n: number }>();
+  for (const s of data ?? []) {
+    const v = by.get(s.branch_id) ?? { cash: 0, card: 0, n: 0 };
+    v[s.payment === "card" ? "card" : "cash"] += Number(s.total_uzs); v.n++; by.set(s.branch_id, v);
+  }
+  if (!by.size) return `📊 <b>Bugungi savdo</b> (${tashkentToday()})\nHali savdo yo'q.`;
+  let total = 0;
+  const lines = [...by].map(([b, v]) => { total += v.cash + v.card; return `🏪 <b>${names.get(b) ?? "—"}</b>: ${so(v.cash + v.card)} (${v.n} ta chek)\n   naqd ${so(v.cash)}, karta ${so(v.card)}`; });
+  return `📊 <b>Bugungi savdo</b> (${tashkentToday()})\n\n${lines.join("\n")}\n\n<b>Jami: ${so(total)}</b>`;
+}
+
+async function monthReport(me: Me) {
+  const m = curMonth(), { start, end, startDate, endDate } = monthRange(m), r = await rate();
+  const [{ data: sales }, { data: docs }, { data: ts }] = await Promise.all([
+    supabaseAdmin.from("sales").select("id,total_uzs").gte("created_at", start).lt("created_at", end),
+    supabaseAdmin.from("cash_docs").select("kind,category,currency,amount").gte("date", startDate).lt("date", endDate),
+    supabaseAdmin.from("timesheets").select("days_worked,bonus,deduction,employees(daily_rate,currency)").eq("month", m),
+  ]);
+  const revenue = (sales ?? []).reduce((a, x) => a + Number(x.total_uzs), 0);
+  const expenses = (docs ?? []).filter((x) => x.kind === "out" && !NON_EXPENSE.includes(x.category)).reduce((a, x) => a + toUZS(Number(x.amount), x.currency, r), 0);
+  const pay = (ts ?? []).reduce((a, x) => a + toUZS(payroll(Number(x.employees?.daily_rate ?? 0), Number(x.days_worked), Number(x.bonus), Number(x.deduction)), x.employees?.currency ?? "UZS", r), 0);
+  let text = `📅 <b>Oylik hisobot</b> (${m})\n\nSavdo: ${so(revenue)} (${sales?.length ?? 0} ta chek)\nXarajatlar: ${so(expenses)}\nIsh haqi: ${so(pay)}`;
+  if (isMgr(me.role)) {
+    const ids = (sales ?? []).map((s) => s.id);
+    let cogs = 0;
+    for (let i = 0; i < ids.length; i += 500) {
+      const { data: c } = await supabaseAdmin.from("sale_costs").select("cogs_uzs").in("sale_id", ids.slice(i, i + 500));
+      cogs += (c ?? []).reduce((a, x) => a + Number(x.cogs_uzs), 0);
+    }
+    const np = netProfit({ revenue, cogs, expenses, payroll: pay });
+    text += `\nTannarx: ${so(cogs)}\n\n<b>Sof foyda: ${so(np)}</b> (≈ $${fmt(np / r)})`;
+  }
+  return text;
+}
+
+async function cashReport() {
+  const [{ data: sales }, { data: docs }] = await Promise.all([
+    supabaseAdmin.from("sales").select("total_uzs").eq("payment", "cash"),
+    supabaseAdmin.from("cash_docs").select("kind,currency,amount"),
+  ]);
+  const bal = cashBalance((sales ?? []).reduce((a, x) => a + Number(x.total_uzs), 0), docs ?? []);
+  return `💰 <b>Umumiy kassa balansi</b>\n\nSo'm: <b>${so(bal.uzs)}</b>\nDollar: <b>$${fmt(bal.usd)}</b>`;
+}
+
+async function branchCash(me: Me) {
+  let q = supabaseAdmin.from("cash_shifts").select("branch_id,status,opened_at,closed_at,opening_cash,closing_cash,cash_sales,card_sales,sales_count").order("opened_at", { ascending: false }).limit(60);
+  if (me.branchId && me.role !== "accountant") q = q.eq("branch_id", me.branchId);
+  const [{ data }, names] = await Promise.all([q, branchNames()]);
+  const seen = new Set<string>(), lines: string[] = [];
+  for (const s of data ?? []) {
+    if (seen.has(s.branch_id)) continue; seen.add(s.branch_id);
+    lines.push(s.status === "open"
+      ? `🟢 <b>${names.get(s.branch_id)}</b>: smena ochiq, boshlang'ich ${so(Number(s.opening_cash))}`
+      : `🔒 <b>${names.get(s.branch_id)}</b>: oxirgi yakun ${String(s.closed_at).slice(0, 10)}\n   savdo ${so(Number(s.cash_sales) + Number(s.card_sales))}, kassada ${so(Number(s.closing_cash ?? 0))}`);
+  }
+  return `🏪 <b>Filial kassalari</b>\n\n${lines.join("\n") || "Smenalar yo'q."}`;
+}
+
+async function purchasesReport() {
+  const [{ data }, { data: sup }] = await Promise.all([
+    supabaseAdmin.from("purchases").select("supplier_id,currency,total,status,date").order("date", { ascending: false }).limit(10),
+    supabaseAdmin.from("suppliers").select("id,name"),
+  ]);
+  const n = new Map((sup ?? []).map((s) => [s.id, s.name]));
+  const lines = (data ?? []).map((p) => `• ${p.date} — ${n.get(p.supplier_id ?? "") ?? "—"}: ${p.currency === "USD" ? "$" + fmt(Number(p.total)) : so(Number(p.total))}${p.status === "draft" ? " (qoralama)" : ""}`);
+  return `🧾 <b>Oxirgi xarid hujjatlari</b>\n\n${lines.join("\n") || "Xaridlar yo'q."}`;
+}
+
+async function payrollRows(employeeIds?: string[]) {
+  const m = curMonth(), { startDate, endDate } = monthRange(m);
+  let eq = supabaseAdmin.from("employees").select("id,name,daily_rate,currency");
+  if (employeeIds) eq = eq.in("id", employeeIds);
+  const [{ data: emps }, { data: ts }, { data: paid }] = await Promise.all([
+    eq, supabaseAdmin.from("timesheets").select("employee_id,days_worked,bonus,deduction").eq("month", m),
+    supabaseAdmin.from("cash_docs").select("employee_id,amount,currency").eq("category", "ish haqi").gte("date", startDate).lt("date", endDate),
+  ]);
+  return (emps ?? []).map((e) => {
+    const t = ts?.find((x) => x.employee_id === e.id);
+    const accrued = t ? payroll(Number(e.daily_rate), Number(t.days_worked), Number(t.bonus), Number(t.deduction)) : 0;
+    const p = (paid ?? []).filter((x) => x.employee_id === e.id && x.currency === e.currency).reduce((a, x) => a + Number(x.amount), 0);
+    const bal = payrollBalance(accrued, p), cur = (v: number) => (e.currency === "USD" ? `$${fmt(v)}` : so(v));
+    return `• <b>${e.name}</b>: hisoblangan ${cur(accrued)}, berilgan ${cur(p)}\n   ${bal >= 0 ? `haqdor ${cur(bal)}` : `qarzdor ${cur(-bal)}`}`;
+  });
+}
+async function payrollReport() { return `👥 <b>Ish haqi tabeli</b> (${curMonth()})\n\n${(await payrollRows()).join("\n") || "Xodimlar yo'q."}`; }
+async function myPayroll(me: Me) {
+  const { data } = await supabaseAdmin.from("employees").select("id").eq("user_id", me.userId);
+  if (!data?.length) return "🙋 Siz ish haqi tabeliga hali bog'lanmagansiz. Hisobchi yoki rahbarga murojaat qiling.";
+  return `🙋 <b>Mening ish haqim</b> (${curMonth()})\n\n${(await payrollRows(data.map((d) => d.id))).join("\n")}`;
+}
+
+async function stockReport(me: Me) {
+  const { data: br } = await supabaseAdmin.from("branches").select("id,name,is_central");
+  const target = me.branchId && me.role === "branch_manager" ? br?.find((b) => b.id === me.branchId) : br?.find((b) => b.is_central);
+  if (!target) return "Ombor topilmadi.";
+  const { data } = await supabaseAdmin.from("stock").select("qty,products(name,unit)").eq("branch_id", target.id).gt("qty", 0).order("qty").limit(40);
+  const lines = (data ?? []).map((s) => `• ${s.products?.name}: ${fmt(Number(s.qty))} ${s.products?.unit ?? ""}`);
+  return `📦 <b>${target.name}</b> qoldig'i (kamidan ko'piga)\n\n${lines.join("\n") || "Qoldiq yo'q."}`;
+}
+
+const HANDLERS: Record<string, (me: Me) => Promise<string>> = {
+  [B.today]: todaySales, [B.month]: monthReport, [B.cash]: cashReport, [B.branches]: branchCash,
+  [B.purchases]: purchasesReport, [B.payroll]: payrollReport, [B.stock]: stockReport, [B.mine]: myPayroll,
+};
+
+type Update = { message?: { chat: { id: number; type?: string }; from?: { id: number }; text?: string; contact?: { phone_number: string; user_id?: number } } };
+
+export async function handleUpdate(u: Update) {
+  const msg = u.message;
+  if (!msg || msg.chat.type !== "private") return;
+  const chat = msg.chat.id;
+  const askContact = () => send(chat, "Assalomu alaykum! MTG botiga xush kelibsiz.\nKirish uchun tizimda ro'yxatdan o'tgan telefon raqamingizni yuboring 👇", {
+    keyboard: [[{ text: "📱 Telefon raqamni yuborish", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true,
+  });
+
+  if (msg.contact) {
+    if (msg.contact.user_id !== msg.from?.id) return send(chat, "Iltimos, faqat o'zingizning raqamingizni tugma orqali yuboring.");
+    const phone = normalizePhone(msg.contact.phone_number);
+    const { data: p } = phone ? await supabaseAdmin.from("profiles").select("id").eq("phone", phone).maybeSingle() : { data: null };
+    const me = p ? await whoAmI(p.id) : null;
+    if (!me) return send(chat, "❌ Bu raqam tizimda xodim sifatida topilmadi. Tashkilot egasiga murojaat qiling.", { remove_keyboard: true });
+    await supabaseAdmin.from("telegram_links").delete().or(`chat_id.eq.${chat},user_id.eq.${me.userId}`);
+    await supabaseAdmin.from("telegram_links").insert({ chat_id: chat, user_id: me.userId });
+    return send(chat, `✅ Xush kelibsiz, <b>${me.name}</b>!\nLavozim: ${ROLE_LABELS[me.role]}\nKerakli bo'limni tanlang.`, keyboard(menuFor(me.role)));
+  }
+
+  const { data: link } = await supabaseAdmin.from("telegram_links").select("user_id").eq("chat_id", chat).maybeSingle();
+  const me = link ? await whoAmI(link.user_id) : null;
+  if (!me) {
+    if (link) await supabaseAdmin.from("telegram_links").delete().eq("chat_id", chat);
+    return askContact();
+  }
+  const text = msg.text ?? "";
+  const allowed = menuFor(me.role);
+  if (allowed.includes(text) && HANDLERS[text]) return send(chat, await HANDLERS[text](me), keyboard(allowed));
+  if (text === "/chiqish") { await supabaseAdmin.from("telegram_links").delete().eq("chat_id", chat); return send(chat, "Botdan chiqdingiz.", { remove_keyboard: true }); }
+  return send(chat, `${ROLE_LABELS[me.role]} — kerakli bo'limni tanlang.`, keyboard(allowed));
+}
+
+/** Day-end report sent to owner, SEO, accountants and that branch's manager(s) and cashier who closed it. */
+export async function notifyShiftClosed(shiftId: string, closerId: string) {
+  const { data: s } = await supabaseAdmin.from("cash_shifts").select("*").eq("id", shiftId).maybeSingle();
+  if (!s || s.status !== "closed" || !s.closed_at || Date.now() - new Date(s.closed_at).getTime() > 15 * 60e3) return;
+  const [names, { data: links }, { data: staff }, { data: owners }] = await Promise.all([
+    branchNames(), supabaseAdmin.from("telegram_links").select("chat_id,user_id"),
+    supabaseAdmin.from("staff").select("user_id,role,branch_id"), supabaseAdmin.from("user_roles").select("user_id").eq("role", "super_admin"),
+  ]);
+  const ok = new Set<string>([closerId, ...(owners ?? []).map((o) => o.user_id)]);
+  for (const st of staff ?? []) if (st.role === "seo" || st.role === "accountant" || (st.role === "branch_manager" && st.branch_id === s.branch_id)) ok.add(st.user_id);
+  const total = Number(s.cash_sales) + Number(s.card_sales);
+  const expected = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
+  const diff = Number(s.closing_cash ?? 0) - expected;
+  const text = `🔒 <b>Kun yakunlandi — ${names.get(s.branch_id) ?? ""}</b>\n${String(s.closed_at).slice(0, 10)}\n\nSavdo: <b>${so(total)}</b> (${s.sales_count} ta chek)\nNaqd: ${so(Number(s.cash_sales))}\nKarta: ${so(Number(s.card_sales))}\nChiqim: ${so(Number(s.cash_out))}\n\nKassa qoldig'i: <b>${so(Number(s.closing_cash ?? 0))}</b>\nKutilgan: ${so(expected)}${Math.abs(diff) >= 1 ? `\n${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}` : ""}`;
+  await Promise.all((links ?? []).filter((l) => ok.has(l.user_id)).map((l) => send(l.chat_id, text)));
+}

@@ -64,6 +64,13 @@
       "when": 1795799348037,
       "tag": "0008_owner_employee_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795799999492,
+      "tag": "0009_telegram_links",
+      "breakpoints": true
     }
   ]
 }

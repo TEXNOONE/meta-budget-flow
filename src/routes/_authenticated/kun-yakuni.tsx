@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { notifyShiftClosed } from "@/lib/telegram.functions";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, Panel, Table, errMsg, useBranches, useOpenShift } from "@/components/erp";
@@ -40,8 +42,9 @@ function Page() {
     if (branch) q = q.eq("branch_id", branch);
     return (await q).data ?? [];
   } });
+  const notify = useServerFn(notifyShiftClosed);
   const close = useMutation({
-    mutationFn: async () => { const { error } = await supabase.rpc("close_shift", { _id: shift.data!.id, _closing: Number(counted || 0) }); if (error) throw error; },
+    mutationFn: async () => { const id = shift.data!.id; const { error } = await supabase.rpc("close_shift", { _id: id, _closing: Number(counted || 0) }); if (error) throw error; notify({ data: { shiftId: id } }).catch(() => {}); },
     onSuccess: () => { setCounted(""); qc.invalidateQueries(); toast.success("Kun yakunlandi"); },
     onError: (e) => toast.error(errMsg(e)),
   });

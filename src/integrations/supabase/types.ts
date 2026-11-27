@@ -964,6 +964,24 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_links: {
+        Row: {
+          chat_id: number
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          chat_id: number
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          chat_id?: number
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       timesheets: {
         Row: {
           bonus: number
