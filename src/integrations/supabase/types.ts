@@ -1000,6 +1000,30 @@ export type Database = {
         }
         Relationships: []
       }
+      telegram_sections: {
+        Row: {
+          created_at: string
+          key: string
+          label: string
+          report: string | null
+          sort: number
+        }
+        Insert: {
+          created_at?: string
+          key?: string
+          label: string
+          report?: string | null
+          sort?: number
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          label?: string
+          report?: string | null
+          sort?: number
+        }
+        Relationships: []
+      }
       telegram_settings: {
         Row: {
           bot_token: string | null

@@ -228,18 +228,19 @@ export async function notifyShiftClosed(shiftId: string, closerId: string) {
   const expected = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
   const diff = Number(s.closing_cash ?? 0) - expected;
   const text = `🔒 <b>Kun yakunlandi — ${names.get(s.branch_id) ?? ""}</b>\n${String(s.closed_at).slice(0, 10)}\n\nSavdo: <b>${so(total)}</b> (${s.sales_count} ta chek)\nNaqd: ${so(Number(s.cash_sales))}\nKarta: ${so(Number(s.card_sales))}\nChiqim: ${so(Number(s.cash_out))}\n\nKassa qoldig'i: <b>${so(Number(s.closing_cash ?? 0))}</b>\nKutilgan: ${so(expected)}${Math.abs(diff) >= 1 ? `\n${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}` : ""}`;
-  const { data: ch } = await supabaseAdmin.from("telegram_targets").select("chat_id").in("key", [`branch:${s.branch_id}`, "kun_yakuni"]);
+  const { data: secs } = await supabaseAdmin.from("telegram_sections").select("key").eq("report", "kun_yakuni");
+  const { data: ch } = await supabaseAdmin.from("telegram_targets").select("chat_id").in("key", [`branch:${s.branch_id}`, ...(secs ?? []).map((x) => x.key)]);
   await Promise.all([
     ...(links ?? []).filter((l) => ok.has(l.user_id)).map((l) => send(l.chat_id, text)),
     ...[...new Set((ch ?? []).map((c) => c.chat_id))].map((id) => send(id, text)),
   ]);
 }
 
-/** Sections the owner can route to a Telegram channel; "kun_yakuni" is pushed automatically on shift close. */
-export const SECTIONS: { key: string; label: string }[] = [
-  { key: "kun_yakuni", label: "Kun yakuni (barcha filiallar)" }, { key: "today", label: "Bugungi savdo" },
-  { key: "month", label: "Oylik hisobot" }, { key: "cash", label: "Kassa balansi" }, { key: "branches", label: "Filial kassalari" },
-  { key: "purchases", label: "Xarid hujjatlari" }, { key: "payroll", label: "Ish haqi tabeli" }, { key: "stock", label: "Ombor qoldig'i" },
+/** Report types a Telegram section can carry; "kun_yakuni" is pushed automatically on shift close, null = custom text only. */
+export const REPORTS: { value: string; label: string }[] = [
+  { value: "kun_yakuni", label: "Kun yakuni (avtomatik)" }, { value: "today", label: "Bugungi savdo" }, { value: "month", label: "Oylik hisobot" },
+  { value: "cash", label: "Kassa balansi" }, { value: "branches", label: "Filial kassalari" }, { value: "purchases", label: "Xarid hujjatlari" },
+  { value: "payroll", label: "Ish haqi tabeli" }, { value: "stock", label: "Ombor qoldig'i" },
 ];
 const OWNER_VIEW: Me = { userId: "", name: "", role: "owner", branchId: null };
 const SECTION_FN: Record<string, (me: Me) => Promise<string>> = {
@@ -248,8 +249,9 @@ const SECTION_FN: Record<string, (me: Me) => Promise<string>> = {
 export async function sendSectionNow(targetId: string) {
   const { data } = await supabaseAdmin.from("telegram_targets").select("key,chat_id").eq("id", targetId).maybeSingle();
   if (!data) throw new Error("Kanal topilmadi");
-  const key = data.key;
-  const fn = SECTION_FN[key] ?? (key.startsWith("branch:") || key === "kun_yakuni" ? async () => "✅ MTG: bu kanalga kun yakuni hisobotlari yuboriladi." : null);
+  const { data: sec } = data.key.startsWith("branch:") ? { data: { report: "kun_yakuni", label: "" } } : await supabaseAdmin.from("telegram_sections").select("report,label").eq("key", data.key).maybeSingle();
+  const report = sec?.report ?? "";
+  const fn = SECTION_FN[report] ?? (report === "kun_yakuni" ? async () => "✅ MTG: bu kanalga kun yakuni hisobotlari yuboriladi." : async () => `✅ MTG: «${sec?.label ?? ""}» bo'limi kanali ulandi.`);
   if (!fn) throw new Error("Noma'lum bo'lim");
   const r = await send(data.chat_id, await fn(OWNER_VIEW));
   if (!r.ok) throw new Error(`Telegram: ${r.description ?? "xabar yuborilmadi"}. Bot kanalga admin qilinganini tekshiring.`);

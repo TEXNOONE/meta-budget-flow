@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, EyeOff, Plus, Send, Trash2 } from "lucide-react";
+import { Check, Eye, EyeOff, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
-import { Panel, errMsg } from "@/components/erp";
-import { addTelegramChannel, deleteTelegramChannel, getTelegramSettings, saveTelegramToken, testTelegramChannel } from "@/lib/telegram.functions";
+import { Panel, Pick, errMsg } from "@/components/erp";
+import { addTelegramChannel, deleteTelegramChannel, deleteTelegramSection, saveTelegramSection, getTelegramSettings, saveTelegramToken, testTelegramChannel } from "@/lib/telegram.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/telegram")({
   component: Page,
 });
 
-function Row({ k, label, items }: { k: string; label: string; items: { id: string; chat_id: string }[] }) {
+function Row({ k, label, items, head }: { k: string; label: string; head?: ReactNode; items: { id: string; chat_id: string }[] }) {
   const qc = useQueryClient();
   const [v, setV] = useState("");
   const addFn = useServerFn(addTelegramChannel), delFn = useServerFn(deleteTelegramChannel), testFn = useServerFn(testTelegramChannel);
@@ -26,7 +26,7 @@ function Row({ k, label, items }: { k: string; label: string; items: { id: strin
   const test = useMutation({ mutationFn: (id: string) => testFn({ data: { id } }), onSuccess: () => toast.success("Kanalga yuborildi"), onError: (e) => toast.error(errMsg(e)) });
   return (
     <div className="grid gap-2 border-t py-3">
-      <p className="font-semibold">{label}</p>
+      {head ?? <p className="font-semibold">{label}</p>}
       {items.map((c) => (
         <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/50 px-3 py-1.5">
           <span className="min-w-0 truncate font-mono text-sm">{c.chat_id}</span>
@@ -44,7 +44,48 @@ function Row({ k, label, items }: { k: string; label: string; items: { id: strin
   );
 }
 
+type Opt = { value: string; label: string };
+const NONE = "none";
+function SectionForm({ init, reports, onDone }: { init?: { key: string; label: string; report: string | null }; reports: Opt[]; onDone: () => void }) {
+  const qc = useQueryClient();
+  const saveFn = useServerFn(saveTelegramSection);
+  const [label, setLabel] = useState(init?.label ?? ""), [report, setReport] = useState(init?.report ?? NONE);
+  const save = useMutation({
+    mutationFn: () => saveFn({ data: { key: init?.key ?? null, label, report: report === NONE ? null : report } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["tg-settings"] }); toast.success("Bo'lim saqlandi"); onDone(); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_14rem_auto]">
+      <Input value={label} placeholder="Bo'lim nomi" onChange={(e) => setLabel(e.target.value)} />
+      <Pick value={report} onChange={setReport} options={[{ value: NONE, label: "Hisobotsiz" }, ...reports]} className="w-full" />
+      <div className="flex gap-1">
+        <Button size="sm" variant="ink" disabled={!label.trim() || save.isPending} onClick={() => save.mutate()}><Check /> Saqlash</Button>
+        <Button size="icon" variant="ghost" aria-label="Bekor qilish" onClick={onDone}><X /></Button>
+      </div>
+    </div>
+  );
+}
+
+function SectionHead({ sec, reports }: { sec: { key: string; label: string; report: string | null }; reports: Opt[] }) {
+  const qc = useQueryClient();
+  const delFn = useServerFn(deleteTelegramSection);
+  const [editing, setEditing] = useState(false);
+  const del = useMutation({ mutationFn: () => delFn({ data: { key: sec.key } }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["tg-settings"] }); toast.success("Bo'lim o'chirildi"); }, onError: (e) => toast.error(errMsg(e)) });
+  if (editing) return <SectionForm init={sec} reports={reports} onDone={() => setEditing(false)} />;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+      <div className="min-w-0"><p className="truncate font-semibold">{sec.label}</p><p className="text-xs text-muted-foreground">{reports.find((r) => r.value === sec.report)?.label ?? "Hisobotsiz"}</p></div>
+      <div className="flex shrink-0 gap-1">
+        <Button size="icon" variant="ghost" aria-label="Bo'limni tahrirlash" onClick={() => setEditing(true)}><Pencil /></Button>
+        <Button size="icon" variant="ghost" aria-label="Bo'limni o'chirish" disabled={del.isPending} onClick={() => confirm(`«${sec.label}» bo'limi va uning kanallari o'chirilsinmi?`) && del.mutate()}><Trash2 /></Button>
+      </div>
+    </div>
+  );
+}
+
 function Page() {
+  const [adding, setAdding] = useState(false);
   const qc = useQueryClient();
   const getFn = useServerFn(getTelegramSettings), tokenFn = useServerFn(saveTelegramToken);
   const q = useQuery({ queryKey: ["tg-settings"], queryFn: () => getFn() });
@@ -65,9 +106,11 @@ function Page() {
             <Button variant="hero" disabled={!token || saveTok.isPending} onClick={() => saveTok.mutate()}>Saqlash</Button>
           </div>
         </Panel>
-        <Panel title="Bo'limlar bo'yicha kanallar">
+        <Panel title="Bo'limlar bo'yicha kanallar" actions={!adding && <Button size="sm" variant="hero" onClick={() => setAdding(true)}><Plus /> Yangi bo'lim</Button>}>
           <p className="text-sm text-muted-foreground">Botni kanal yoki guruhga admin qilib qo'shing, so'ng kanal ID sini kiriting. Har bir bo'limga bir nechta kanal qo'shish yoki o'chirish mumkin. "Sinash" shu bo'limning hozirgi hisobotini kanalga yuboradi.</p>
-          {d?.sections.map((s) => <Row key={s.key} k={s.key} label={s.label} items={d.channels[s.key] ?? []} />)}
+          {adding && d && <div className="border-t py-3"><SectionForm reports={d.reports} onDone={() => setAdding(false)} /></div>}
+          {d?.sections.map((s) => <Row key={s.key} k={s.key} label={s.label} head={<SectionHead sec={s} reports={d.reports} />} items={d.channels[s.key] ?? []} />)}
+          {d?.sections.length === 0 && <p className="py-3 text-sm">Bo'lim yo'q. "Yangi bo'lim" tugmasi bilan qo'shing.</p>}
         </Panel>
         <Panel title="Filiallar kanallari">
           <p className="text-sm text-muted-foreground">Har bir filialning kun yakuni hisoboti shu kanalga boradi. Yangi filial qo'shilsa, shu yerda avtomatik chiqadi.</p>

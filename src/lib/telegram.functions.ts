@@ -21,18 +21,19 @@ export const getTelegramSettings = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertOwner(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { SECTIONS, getToken, tg } = await import("./telegram.server");
-    const [{ data: st }, { data: ch }, { data: br }] = await Promise.all([
+    const { REPORTS, getToken, tg } = await import("./telegram.server");
+    const [{ data: st }, { data: ch }, { data: br }, { data: secs }] = await Promise.all([
       supabaseAdmin.from("telegram_settings").select("bot_token").eq("id", 1).maybeSingle(),
       supabaseAdmin.from("telegram_targets").select("id,key,chat_id").order("created_at"),
       supabaseAdmin.from("branches").select("id,name,is_central").order("created_at"),
+      supabaseAdmin.from("telegram_sections").select("key,label,report").order("sort").order("created_at"),
     ]);
     let bot: string | null = null;
     try { const r = await tg("getMe", {}, await getToken()); bot = r.ok ? `@${r.result?.username}` : null; } catch { bot = null; }
     return {
       bot, customToken: !!st?.bot_token,
       channels: (ch ?? []).reduce<Record<string, { id: string; chat_id: string }[]>>((a, c) => { (a[c.key] ??= []).push({ id: c.id, chat_id: c.chat_id }); return a; }, {}),
-      sections: SECTIONS,
+      sections: secs ?? [], reports: REPORTS,
       branches: (br ?? []).filter((b) => !b.is_central).map((b) => ({ key: `branch:${b.id}`, label: b.name })),
     };
   });
@@ -80,5 +81,33 @@ export const testTelegramChannel = createServerFn({ method: "POST" })
     await assertOwner(context);
     const { sendSectionNow } = await import("./telegram.server");
     await sendSectionNow(data.id);
+    return { ok: true };
+  });
+
+const sectionInput = z.object({ label: z.string().trim().min(1, "Nomini kiriting").max(80), report: z.string().max(30).nullable() });
+
+export const saveTelegramSection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => sectionInput.extend({ key: z.string().max(60).nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertOwner(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { REPORTS } = await import("./telegram.server");
+    if (data.report && !REPORTS.some((r) => r.value === data.report)) throw new Error("Noma'lum hisobot turi");
+    const { error } = data.key
+      ? await supabaseAdmin.from("telegram_sections").update({ label: data.label, report: data.report }).eq("key", data.key)
+      : await supabaseAdmin.from("telegram_sections").insert({ label: data.label, report: data.report, sort: 100 });
+    if (error) throw new Error("Saqlab bo'lmadi");
+    return { ok: true };
+  });
+
+export const deleteTelegramSection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ key: z.string().max(60) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertOwner(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("telegram_targets").delete().eq("key", data.key);
+    await supabaseAdmin.from("telegram_sections").delete().eq("key", data.key);
     return { ok: true };
   });

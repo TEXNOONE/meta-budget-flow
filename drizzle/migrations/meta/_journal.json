@@ -85,6 +85,13 @@
       "when": 1795800964574,
       "tag": "0011_telegram_targets",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795801156597,
+      "tag": "0012_telegram_sections",
+      "breakpoints": true
     }
   ]
 }
