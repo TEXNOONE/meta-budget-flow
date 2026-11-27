@@ -69,7 +69,7 @@ function Page() {
           <tr key={d.id} className="border-t">
             <td className="p-3 text-xs">{d.date}</td>
             <td className="p-3"><span className={`rounded px-2 py-0.5 text-xs font-semibold ${d.kind === "in" ? "bg-primary-soft text-primary" : "bg-muted"}`}>{d.kind === "in" ? "Kirim" : "Chiqim"}</span></td>
-            <td className="p-3 text-xs">{d.category}</td>
+            <td className="p-3 text-xs">{d.category === "investitsiya" ? (d.kind === "in" ? "Investitsiya kiritildi" : "Investitsiyadan chiqim") : d.category}</td>
             <td className="p-3 font-semibold">{d.kind === "in" ? "+" : "−"}{fmtMoney(Number(d.amount), d.currency)}</td>
             <td className="p-3 text-xs">{d.branch_id ? bName.get(d.branch_id) : "Markaz"}</td>
             <td className="p-3 text-xs text-muted-foreground">{d.note ?? "—"}</td>
@@ -82,7 +82,7 @@ function Page() {
           <DialogHeader><DialogTitle>Kirim / chiqim hujjati</DialogTitle></DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <div><Label>Turi</Label><Pick value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={[{ value: "in", label: "Kirim" }, { value: "out", label: "Chiqim" }]} /></div>
-            <div><Label>Kategoriya</Label><Pick value={f.category} onChange={(v) => setF({ ...f, category: v })} options={CASH_CATEGORIES.map((c) => ({ value: c, label: c }))} /></div>
+            <div><Label>Kategoriya</Label><Pick value={f.category} onChange={(v) => setF({ ...f, category: v })} options={CASH_CATEGORIES.map((c) => ({ value: c, label: c === "investitsiya" ? "investitsiyadan (jihoz, peshtaxta…)" : c }))} /></div>
             <div><Label>Valyuta</Label><Pick value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={CURRENCIES} /></div>
             <div><Label>Summa</Label><Input type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
             <div><Label>Sana</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>

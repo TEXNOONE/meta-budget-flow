@@ -5,7 +5,7 @@ import { AppShell, Stat } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { Panel, useRate } from "@/components/erp";
 import { fmtUSD, fmtUZS } from "@/lib/brand";
-import { NON_EXPENSE, companyResult, netProfit, payroll, thisMonth, toUZS } from "@/lib/erp";
+import { NON_EXPENSE, companyResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/hisobot")({
@@ -43,7 +43,7 @@ function Page() {
   const mo = calc(month);
   const all = calc(null);
   const invested = (D?.inv ?? []).filter((x) => x.kind === "in").reduce((a, x) => a + Number(x.amount_usd), 0);
-  const spent = (D?.inv ?? []).filter((x) => x.kind === "spend").reduce((a, x) => a + Number(x.amount_usd), 0);
+  const spent = (D?.docs ?? []).filter((x) => x.kind === "out" && x.category === "investitsiya").reduce((a, x) => a + toUSD(Number(x.amount), x.currency, rate), 0);
   const co = companyResult({ invested, spent, netProfit: all.net / rate });
   const row = (l: string, v: number, minus?: boolean) => <div className="flex justify-between border-b py-2 text-sm"><span>{l}</span><span className="font-semibold">{minus && v > 0 ? "−" : ""}{fmtUZS(v)}</span></div>;
   return (
