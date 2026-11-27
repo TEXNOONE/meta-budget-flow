@@ -548,24 +548,30 @@ export type Database = {
       profiles: {
         Row: {
           account_type: string | null
+          activated: boolean
           created_at: string
           email: string | null
           full_name: string | null
           id: string
+          phone: string | null
         }
         Insert: {
           account_type?: string | null
+          activated?: boolean
           created_at?: string
           email?: string | null
           full_name?: string | null
           id: string
+          phone?: string | null
         }
         Update: {
           account_type?: string | null
+          activated?: boolean
           created_at?: string
           email?: string | null
           full_name?: string | null
           id?: string
+          phone?: string | null
         }
         Relationships: []
       }

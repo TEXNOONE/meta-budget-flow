@@ -1,20 +1,22 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Eye, EyeOff, Check, ArrowRight, Loader2, Boxes } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BRAND } from "@/lib/brand";
+import { activateAccount, signInWithPhone } from "@/lib/staff.functions";
 
+type Mode = "signin" | "activate" | "forgot";
 export const Route = createFileRoute("/auth")({
-  validateSearch: (s: Record<string, unknown>) => ({ mode: s["mode"] === "signup" ? "signup" : "signin" }) as { mode: "signin" | "signup" },
+  validateSearch: (s: Record<string, unknown>) => ({ mode: (s["mode"] === "activate" || s["mode"] === "signup" ? "activate" : s["mode"] === "forgot" ? "forgot" : "signin") as Mode }),
   head: () => ({
     meta: [
-      { title: `Kirish va ro'yxatdan o'tish — ${BRAND.name}` },
-      { name: "description", content: "MTG tizimiga kiring: ombor, filiallar, POS kassa va hisobotlar." },
+      { title: `Kirish — ${BRAND.name}` },
+      { name: "description", content: "MTG tizimiga kirish: email yoki telefon raqami va parol." },
       { property: "og:title", content: `Kirish — ${BRAND.name}` },
       { property: "og:description", content: "Savdo korxonasi uchun ERP tizimi." },
     ],
@@ -22,49 +24,69 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+function PasswordInput({ id, value, onChange, autoComplete, placeholder }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string; placeholder?: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <Input id={id} type={show ? "text" : "password"} required minLength={6} autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder ?? "Kamida 6 ta belgi"} className="h-12 rounded-xl bg-card pr-12" />
+      <button type="button" aria-label={show ? "Parolni yashirish" : "Parolni ko'rsatish"} onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:text-foreground">
+        {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+      </button>
+    </div>
+  );
+}
+
 function AuthPage() {
   const { mode } = Route.useSearch();
   const navigate = useNavigate();
-  const isSignup = mode === "signup";
-  const [name, setName] = useState("");
+  const activate = useServerFn(activateAccount);
+  const phoneLogin = useServerFn(signInWithPhone);
+  const [by, setBy] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
+  const [password2, setPassword2] = useState("");
   const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     try {
-      if (isSignup) {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: window.location.origin, data: { full_name: name } },
-        });
+      if (mode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
         if (error) throw error;
-        toast.success("Hisob yaratildi! Xush kelibsiz 🎉");
+        setSent(true);
+        return;
+      }
+      if (mode === "activate") {
+        if (password !== password2) throw new Error("Parollar bir xil emas");
+        const r = await activate({ data: { email, phone, password } });
+        if (!r.ok) throw new Error(r.error);
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        toast.success("Parol o'rnatildi. Xush kelibsiz!");
+      } else if (by === "phone") {
+        const r = await phoneLogin({ data: { phone, password } });
+        if (!r.ok) throw new Error(r.error);
+        const { error } = await supabase.auth.setSession({ access_token: r.access_token, refresh_token: r.refresh_token });
+        if (error) throw error;
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
       navigate({ to: "/dashboard" });
-    } catch (err: any) {
-      const msg = String(err.message ?? "");
-      toast.error(
-        msg.includes("Invalid login") ? "Email yoki parol noto'g'ri" : msg.includes("already") ? "Bu email allaqachon ro'yxatdan o'tgan" : msg,
-      );
+    } catch (err) {
+      const msg = String((err as Error).message ?? "");
+      toast.error(msg.includes("Invalid login") ? "Email yoki parol noto'g'ri" : msg);
     } finally {
       setLoading(false);
     }
   };
 
-  const google = async (): Promise<void> => {
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
-    if (r.error) { toast.error("Google orqali kirib bo'lmadi"); return; }
-    if (r.redirected) return;
-    navigate({ to: "/dashboard" });
-  };
+  const tab = (m: Mode, label: string) => (
+    <Link to="/auth" search={{ mode: m }} className={`rounded-lg py-2 text-center transition ${mode === m ? "bg-card shadow-card" : "text-muted-foreground"}`}>{label}</Link>
+  );
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
@@ -75,9 +97,7 @@ function AuthPage() {
           {BRAND.name}
         </Link>
         <div className="relative space-y-8">
-          <h2 className="text-4xl font-bold leading-tight">
-            Butun savdo korxonangiz <span className="text-primary">bitta tizimda.</span>
-          </h2>
+          <h2 className="text-4xl font-bold leading-tight">Butun savdo korxonangiz <span className="text-primary">bitta tizimda.</span></h2>
           <ul className="space-y-4 text-lg">
             {["Xarid → markaziy ombor → filial", "Filialda POS kassa va kun yakuni", "So'm va $ da pul oqimi", "Investitsiya bilan haqiqiy foyda"].map((t) => (
               <li key={t} className="flex items-center gap-3">
@@ -87,7 +107,7 @@ function AuthPage() {
             ))}
           </ul>
         </div>
-        <p className="relative text-sm opacity-60">Har bir xodim faqat o'z bo'limini ko'radi</p>
+        <p className="relative text-sm opacity-60">Faqat tashkilot egasi qo'shgan xodimlar kira oladi</p>
       </aside>
 
       <main className="flex items-center justify-center bg-hero px-6 py-12">
@@ -99,50 +119,60 @@ function AuthPage() {
             </Link>
           </div>
           <div className="mb-6 grid grid-cols-2 rounded-xl bg-secondary p-1 text-sm font-semibold">
-            <Link to="/auth" search={{ mode: "signin" }} className={`rounded-lg py-2 text-center transition ${!isSignup ? "bg-card shadow-card" : "text-muted-foreground"}`}>Kirish</Link>
-            <Link to="/auth" search={{ mode: "signup" }} className={`rounded-lg py-2 text-center transition ${isSignup ? "bg-card shadow-card" : "text-muted-foreground"}`}>Ro'yxatdan o'tish</Link>
+            {tab("signin", "Kirish")}
+            {tab("activate", "Birinchi kirish")}
           </div>
-          <h1 className="text-3xl font-bold">{isSignup ? "Hisob oching" : "Qaytganingizdan xursandmiz"}</h1>
+          <h1 className="text-3xl font-bold">{mode === "activate" ? "Parol o'rnating" : mode === "forgot" ? "Parolni tiklash" : "Tizimga kirish"}</h1>
           <p className="mt-2 text-muted-foreground">
-            {isSignup ? "Ro'yxatdan o'ting — tashkilot egasi sizga lavozim beradi." : "Ish joyingizga kiring."}
+            {mode === "activate" ? "Tashkilot egasi sizni qo'shgan email va telefon raqamini kiriting, so'ng o'zingizga parol o'ylab toping."
+              : mode === "forgot" ? "Emailingizni kiriting — parolni yangilash havolasini yuboramiz."
+              : "Email yoki telefon raqami va parolingiz bilan kiring."}
           </p>
 
-          <Button type="button" variant="outline" size="xl" className="mt-6 w-full rounded-xl" onClick={google}>
-            <svg viewBox="0 0 24 24" className="size-5"><path fill="currentColor" d="M21.8 10.2H12v3.9h5.6c-.5 2.5-2.7 4.1-5.6 4.1a6.2 6.2 0 1 1 4-10.9l2.9-2.8A10.2 10.2 0 1 0 12 22.2c5.9 0 9.9-4.1 9.9-10 0-.7 0-1.3-.1-2z" /></svg>
-            Google orqali davom etish
-          </Button>
-          <div className="my-6 flex items-center gap-3 text-xs uppercase text-muted-foreground"><span className="h-px flex-1 bg-border" />yoki<span className="h-px flex-1 bg-border" /></div>
-
-          <form onSubmit={submit} className="space-y-4">
-            {isSignup && (
-              <div className="space-y-1.5">
-                <Label htmlFor="name">Ismingiz</Label>
-                <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Abdulatif" className="h-12 rounded-xl bg-card" />
-              </div>
-            )}
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="siz@email.com" className="h-12 rounded-xl bg-card" />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Parol</Label>
-              <div className="relative">
-                <Input id="password" type={show ? "text" : "password"} required minLength={6} autoComplete={isSignup ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Kamida 6 ta belgi" className="h-12 rounded-xl bg-card pr-12" />
-                <button type="button" aria-label={show ? "Parolni yashirish" : "Parolni ko'rsatish"} onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:text-foreground">
-                  {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-                </button>
-              </div>
-            </div>
-            <Button type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="animate-spin" /> : <>{isSignup ? "Ro'yxatdan o'tish" : "Kirish"} <ArrowRight /></>}
-            </Button>
-          </form>
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            {isSignup ? "Hisobingiz bormi? " : "Hali hisobingiz yo'qmi? "}
-            <Link to="/auth" search={{ mode: isSignup ? "signin" : "signup" }} className="font-semibold text-primary">
-              {isSignup ? "Kirish" : "Ro'yxatdan o'ting"}
-            </Link>
-          </p>
+          {mode === "forgot" && sent ? (
+            <div className="mt-6 rounded-xl border bg-card p-5 text-sm">Agar bu email ro'yxatda bo'lsa, parolni yangilash havolasi yuborildi. Pochtangizni tekshiring.</div>
+          ) : (
+            <form onSubmit={submit} className="mt-6 space-y-4">
+              {mode === "signin" && (
+                <div className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 text-xs font-semibold">
+                  {(["email", "phone"] as const).map((b) => (
+                    <button key={b} type="button" onClick={() => setBy(b)} className={`rounded-lg py-1.5 transition ${by === b ? "bg-ink text-ink-foreground" : "text-muted-foreground"}`}>{b === "email" ? "Email" : "Telefon raqami"}</button>
+                  ))}
+                </div>
+              )}
+              {(mode !== "signin" || by === "email") && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="siz@email.com" className="h-12 rounded-xl bg-card" />
+                </div>
+              )}
+              {(mode === "activate" || (mode === "signin" && by === "phone")) && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="phone">Telefon raqami</Label>
+                  <Input id="phone" type="tel" required autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+998 90 123 45 67" className="h-12 rounded-xl bg-card" />
+                </div>
+              )}
+              {mode !== "forgot" && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">{mode === "activate" ? "Yangi parol" : "Parol"}</Label>
+                    {mode === "signin" && <Link to="/auth" search={{ mode: "forgot" }} className="text-xs font-semibold text-primary">Parolni unutdingizmi?</Link>}
+                  </div>
+                  <PasswordInput id="password" value={password} onChange={setPassword} autoComplete={mode === "activate" ? "new-password" : "current-password"} />
+                </div>
+              )}
+              {mode === "activate" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="password2">Parolni takrorlang</Label>
+                  <PasswordInput id="password2" value={password2} onChange={setPassword2} autoComplete="new-password" />
+                </div>
+              )}
+              <Button type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
+                {loading ? <Loader2 className="animate-spin" /> : <>{mode === "activate" ? "Parolni saqlash va kirish" : mode === "forgot" ? "Havolani yuborish" : "Kirish"} <ArrowRight /></>}
+              </Button>
+            </form>
+          )}
+          {mode === "forgot" && <p className="mt-6 text-center text-sm"><Link to="/auth" search={{ mode: "signin" }} className="font-semibold text-primary">Kirishga qaytish</Link></p>}
         </div>
       </main>
     </div>

@@ -16,3 +16,4 @@
 - All stock movement goes through SECURITY DEFINER fns (`post_purchase`, `make_transfer`, `create_sale`, `post_inventory`, `open_shift`/`close_shift`); `stock` has no client insert policy — keeps quantities atomic and non-negative.
 - Profit math lives in `src/lib/erp.ts` (tested in src/test/erp.test.ts); costs are stored in USD (weighted average), sales in UZS, converted with the latest `exchange_rates` row.
 - Legacy targetolog/CRM/Meta tables are DEPRECATED and unused.
+- Public sign-up is disabled; only the owner creates staff accounts via `createStaff` (src/lib/staff.functions.ts, admin API). Staff set their own password once via `activateAccount` (email + phone must match, `profiles.activated=false`); phone login resolves email server-side in `signInWithPhone` so emails never reach anonymous clients.

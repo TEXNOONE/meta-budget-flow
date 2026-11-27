@@ -50,6 +50,13 @@
       "when": 1795797637409,
       "tag": "0006_timesheet_update_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795798457888,
+      "tag": "0007_staff_phone_activation",
+      "breakpoints": true
     }
   ]
 }

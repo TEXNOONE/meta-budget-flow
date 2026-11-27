@@ -1,62 +1,94 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, useMe } from "@/components/AppShell";
-import { supabase } from "@/integrations/supabase/client";
 import { BranchPick, Pick, Table, errMsg } from "@/components/erp";
 import { ROLE_LABELS, STAFF_ROLES, type StaffRole } from "@/lib/erp";
+import { createStaff, deleteStaff, listStaff, updateStaff } from "@/lib/staff.functions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/xodimlar")({
-  head: () => ({ meta: [{ title: "Xodimlar va rollar — MTG" }, { name: "description", content: "Xodimlarga lavozim va filial tayinlash." }] }),
+  head: () => ({ meta: [{ title: "Xodimlar va rollar — MTG" }, { name: "description", content: "Xodim qo'shish, lavozim va filial tayinlash." }] }),
   component: Page,
 });
 
+const blank = { name: "", email: "", phone: "", role: "", branch: "" };
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
-  const users = useQuery({ queryKey: ["profiles"], enabled: !!me?.isOwner, queryFn: async () => (await supabase.from("profiles").select("id, email, full_name, created_at").order("created_at")).data ?? [] });
-  const staff = useQuery({ queryKey: ["staff"], enabled: !!me?.isOwner, queryFn: async () => (await supabase.from("staff").select("*")).data ?? [] });
-  const [edit, setEdit] = useState<Record<string, { role: string; branch: string }>>({});
+  const listFn = useServerFn(listStaff);
+  const createFn = useServerFn(createStaff);
+  const updateFn = useServerFn(updateStaff);
+  const deleteFn = useServerFn(deleteStaff);
+  const list = useQuery({ queryKey: ["staff-list"], enabled: !!me?.isOwner, queryFn: () => listFn() });
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState(blank);
+  const [edit, setEdit] = useState<Record<string, { phone: string; role: string; branch: string }>>({});
+  const refresh = () => qc.invalidateQueries({ queryKey: ["staff-list"] });
+  const add = useMutation({
+    mutationFn: async () => {
+      if (!f.role) throw new Error("Lavozimni tanlang");
+      await createFn({ data: { name: f.name, email: f.email, phone: f.phone, role: f.role as StaffRole, branchId: f.branch || null } });
+    },
+    onSuccess: () => { refresh(); setOpen(false); setF(blank); toast.success("Xodim qo'shildi. Endi u «Birinchi kirish» orqali o'ziga parol o'rnatadi."); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
   const save = useMutation({
     mutationFn: async (uid: string) => {
-      const v = edit[uid]; if (!v?.role) throw new Error("Lavozimni tanlang");
-      const row = { role: v.role as StaffRole, branch_id: v.branch || null };
-      const ex = (staff.data ?? []).find((s) => s.user_id === uid);
-      const { error } = ex ? await supabase.from("staff").update(row).eq("user_id", uid) : await supabase.from("staff").insert({ ...row, user_id: uid });
-      if (error) throw error;
+      const v = edit[uid]!;
+      if (!v.role) throw new Error("Lavozimni tanlang");
+      await updateFn({ data: { userId: uid, phone: v.phone, role: v.role as StaffRole, branchId: v.branch || null } });
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["staff"] }); toast.success("Lavozim saqlandi"); },
+    onSuccess: (_, uid) => { refresh(); setEdit(({ [uid]: _x, ...rest }) => rest); toast.success("Saqlandi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
-  const remove = useMutation({
-    mutationFn: async (uid: string) => { const { error } = await supabase.from("staff").delete().eq("user_id", uid); if (error) throw error; },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["staff"] }); toast.success("Lavozim olib tashlandi"); },
+  const del = useMutation({
+    mutationFn: (uid: string) => deleteFn({ data: { userId: uid } }),
+    onSuccess: () => { refresh(); toast.success("Xodim o'chirildi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
-  const rows = (users.data ?? []).filter((u) => u.id !== me?.id);
+  const rows = (list.data ?? []).filter((u) => u.id !== me?.id);
   return (
-    <AppShell title="Xodimlar va rollar" roles={["owner"]}>
-      <p className="mb-4 text-sm text-muted-foreground">Xodim avval saytda ro'yxatdan o'tadi, so'ng shu yerda unga lavozim va filial tayinlaysiz. Har bir xodim faqat o'z lavozimiga tegishli bo'limlarni ko'radi.</p>
-      <Table head={["Xodim", "Lavozim", "Filial", ""]} empty={rows.length === 0}>
+    <AppShell title="Xodimlar va rollar" roles={["owner"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Xodim qo'shish</Button>}>
+      <p className="mb-4 text-sm text-muted-foreground">Tizimga faqat siz qo'shgan xodimlar kira oladi. Xodim «Birinchi kirish» bo'limida shu email va telefon raqamini kiritib, o'ziga parol o'rnatadi.</p>
+      <Table head={["Xodim", "Telefon", "Lavozim", "Filial", "Holat", ""]} empty={rows.length === 0}>
         {rows.map((u) => {
-          const s = (staff.data ?? []).find((x) => x.user_id === u.id);
-          const v = edit[u.id] ?? { role: s?.role ?? "", branch: s?.branch_id ?? "" };
-          const set = (k: "role" | "branch", val: string) => setEdit({ ...edit, [u.id]: { ...v, [k]: val } });
+          const v = edit[u.id] ?? { phone: u.phone ?? "", role: u.role ?? "", branch: u.branch_id ?? "" };
+          const set = (k: keyof typeof v, val: string) => setEdit({ ...edit, [u.id]: { ...v, [k]: val } });
           return (
             <tr key={u.id} className="border-t">
               <td className="p-3"><p className="font-semibold">{u.full_name ?? "—"}</p><p className="text-xs text-muted-foreground">{u.email}</p></td>
-              <td className="p-3"><Pick value={v.role} onChange={(x) => set("role", x)} options={STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} placeholder="Lavozim yo'q" className="w-52" /></td>
-              <td className="p-3"><BranchPick value={v.branch} onChange={(x) => set("branch", x)} /></td>
+              <td className="p-3"><Input className="h-9 w-44" value={v.phone} placeholder="+998…" onChange={(e) => set("phone", e.target.value)} /></td>
+              <td className="p-3"><Pick value={v.role} onChange={(x) => set("role", x)} options={STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} placeholder="Lavozim yo'q" className="w-48" /></td>
+              <td className="p-3"><BranchPick value={v.branch} onChange={(x) => set("branch", x)} className="w-44" /></td>
+              <td className="p-3 text-xs">{u.activated ? "Parol o'rnatgan" : <span className="text-primary">Kutilmoqda</span>}</td>
               <td className="p-3 whitespace-nowrap">
-                <Button size="sm" variant="ink" disabled={!edit[u.id]} onClick={() => save.mutate(u.id)}>Saqlash</Button>
-                {s && <Button size="sm" variant="ghost" onClick={() => confirm("Lavozim olib tashlansinmi?") && remove.mutate(u.id)}>Olib tashlash</Button>}
+                <Button size="sm" variant="ink" disabled={!edit[u.id] || save.isPending} onClick={() => save.mutate(u.id)}>Saqlash</Button>
+                <Button size="icon" variant="ghost" aria-label="O'chirish" onClick={() => confirm(`${u.email} butunlay o'chirilsinmi?`) && del.mutate(u.id)}><Trash2 /></Button>
               </td>
             </tr>
           );
         })}
       </Table>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Yangi xodim</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2"><Label>Ism familiya</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+            <div><Label>Email</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
+            <div><Label>Telefon raqami</Label><Input type="tel" placeholder="+998 90 123 45 67" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+            <div><Label>Lavozim</Label><Pick value={f.role} onChange={(v) => setF({ ...f, role: v })} options={STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} className="w-full" /></div>
+            <div><Label>Filial</Label><BranchPick value={f.branch} onChange={(v) => setF({ ...f, branch: v })} className="w-full" /></div>
+          </div>
+          <DialogFooter><Button variant="hero" disabled={add.isPending} onClick={() => add.mutate()}>Qo'shish</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

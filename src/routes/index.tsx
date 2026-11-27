@@ -38,7 +38,7 @@ function Landing() {
           </Link>
           <div className="flex gap-2">
             <Button asChild variant="ghost"><Link to="/auth" search={{ mode: "signin" }}>Kirish</Link></Button>
-            <Button asChild variant="hero"><Link to="/auth" search={{ mode: "signup" }}>Ro'yxatdan o'tish</Link></Button>
+            <Button asChild variant="hero"><Link to="/auth" search={{ mode: "activate" }}>Birinchi kirish</Link></Button>
           </div>
         </div>
       </header>
@@ -47,8 +47,7 @@ function Landing() {
         <h1 className="mx-auto max-w-4xl text-5xl font-bold leading-tight md:text-6xl">Ta'minotchidan filial kassasigacha — <span className="text-primary">butun savdo bitta tizimda</span></h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">Xarid, ombor, filiallar, POS kassa, pul oqimi va oylik foyda. Har bir xodim faqat o'z lavozimiga tegishli bo'limni ko'radi.</p>
         <div className="mt-8 flex justify-center gap-3">
-          <Button asChild variant="hero" size="xl"><Link to="/auth" search={{ mode: "signup" }}>Boshlash <ArrowRight /></Link></Button>
-          <Button asChild variant="outline" size="xl" className="rounded-xl"><Link to="/auth" search={{ mode: "signin" }}>Kirish</Link></Button>
+          <Button asChild variant="hero" size="xl"><Link to="/auth" search={{ mode: "signin" }}>Tizimga kirish <ArrowRight /></Link></Button>
         </div>
       </section>
       <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-20 sm:grid-cols-2 lg:grid-cols-4">
