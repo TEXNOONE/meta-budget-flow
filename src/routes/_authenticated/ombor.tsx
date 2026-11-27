@@ -1,0 +1,80 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Send } from "lucide-react";
+import { toast } from "sonner";
+import { AppShell, useMe } from "@/components/AppShell";
+import { supabase } from "@/integrations/supabase/client";
+import { BranchPick, LinesEditor, Panel, Table, errMsg, useBranches, useStock, validLines, type Line } from "@/components/erp";
+import { fmtNum } from "@/lib/brand";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+export const Route = createFileRoute("/_authenticated/ombor")({
+  head: () => ({ meta: [{ title: "Markaziy ombor — MTG" }, { name: "description", content: "Markaziy ombor qoldiqlari va filiallarga jo'natish." }] }),
+  component: Page,
+});
+
+function Page() {
+  const me = useMe().data;
+  const qc = useQueryClient();
+  const branches = useBranches();
+  const central = (branches.data ?? []).find((b) => b.is_central);
+  const stock = useStock(central?.id ?? "");
+  const canSend = me?.isMgr || me?.role === "warehouse";
+  const transfers = useQuery({ queryKey: ["transfers"], queryFn: async () => (await supabase.from("transfers").select("*, transfer_items(qty, products(name))").order("created_at", { ascending: false }).limit(50)).data ?? [] });
+  const [open, setOpen] = useState(false);
+  const [to, setTo] = useState("");
+  const [note, setNote] = useState("");
+  const [lines, setLines] = useState<Line[]>([{ product_id: "", qty: "", price: "" }]);
+  const send = useMutation({
+    mutationFn: async () => {
+      const items = validLines(lines);
+      if (!central) throw new Error("Markaziy ombor topilmadi");
+      if (!to) throw new Error("Filialni tanlang");
+      if (!items.length) throw new Error("Tovar kiriting");
+      const { error } = await supabase.rpc("make_transfer", { _from: central.id, _to: to, _items: items.map((l) => ({ product_id: l.product_id, qty: Number(l.qty) })), _note: note || "" });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries(); setOpen(false); setLines([{ product_id: "", qty: "", price: "" }]); toast.success("Filialga jo'natildi"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const bName = new Map((branches.data ?? []).map((b) => [b.id, b.name]));
+  const rows = (stock.data ?? []).filter((s) => Number(s.qty) !== 0);
+  return (
+    <AppShell title="Markaziy ombor" actions={canSend && <Button variant="hero" onClick={() => setOpen(true)}><Send /> Filialga jo'natish</Button>}>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <div>
+          <h2 className="mb-3 font-display text-lg font-bold">Qoldiqlar</h2>
+          <Table head={["Tovar", "Artikul", "Soni"]} empty={rows.length === 0}>
+            {rows.map((s) => <tr key={s.product_id} className="border-t"><td className="p-3 font-semibold">{s.products?.name}</td><td className="p-3 text-xs">{s.products?.sku ?? "—"}</td><td className="p-3">{fmtNum(Number(s.qty))} {s.products?.unit}</td></tr>)}
+          </Table>
+        </div>
+        <Panel title="Jo'natmalar tarixi">
+          <div className="space-y-2">
+            {(transfers.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">Hali jo'natma yo'q.</p>}
+            {(transfers.data ?? []).map((t) => (
+              <div key={t.id} className="rounded-xl border p-3 text-sm">
+                <p className="font-semibold">{bName.get(t.from_branch)} → {bName.get(t.to_branch)} <span className="text-xs font-normal text-muted-foreground">{t.date}</span></p>
+                <p className="text-xs text-muted-foreground">{t.transfer_items.map((i) => `${i.products?.name} × ${Number(i.qty)}`).join(", ")}</p>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader><DialogTitle>Filialga jo'natish</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div><Label>Qaysi filialga</Label><BranchPick noCentral value={to} onChange={setTo} className="w-full" /></div>
+            <LinesEditor lines={lines} setLines={setLines} />
+            <div><Label>Izoh</Label><Input value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          </div>
+          <DialogFooter><Button variant="hero" disabled={send.isPending} onClick={() => send.mutate()}>Jo'natish</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </AppShell>
+  );
+}

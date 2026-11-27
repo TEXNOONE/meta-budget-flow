@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Eye, EyeOff, Check, ArrowRight, Loader2, Target } from "lucide-react";
+import { Eye, EyeOff, Check, ArrowRight, Loader2, Boxes } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -8,16 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BRAND } from "@/lib/brand";
-import { ACCOUNT_TYPES, fetchHome, type AccountType } from "@/lib/account";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (s: Record<string, unknown>) => ({ mode: s["mode"] === "signup" ? "signup" : "signin" }) as { mode: "signin" | "signup" },
   head: () => ({
     meta: [
       { title: `Kirish va ro'yxatdan o'tish — ${BRAND.name}` },
-      { name: "description", content: "30 soniyada hisob oching va Meta reklamalaringizni boshqarishni boshlang." },
+      { name: "description", content: "MTG tizimiga kiring: ombor, filiallar, POS kassa va hisobotlar." },
       { property: "og:title", content: `Kirish — ${BRAND.name}` },
-      { property: "og:description", content: "Targetologlar uchun Meta reklama boshqaruv platformasi." },
+      { property: "og:description", content: "Savdo korxonasi uchun ERP tizimi." },
     ],
   }),
   component: AuthPage,
@@ -31,7 +30,6 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
-  const [type, setType] = useState<AccountType>("targetolog");
   const [loading, setLoading] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -42,7 +40,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin, data: { full_name: name, account_type: type } },
+          options: { emailRedirectTo: window.location.origin, data: { full_name: name } },
         });
         if (error) throw error;
         toast.success("Hisob yaratildi! Xush kelibsiz 🎉");
@@ -50,7 +48,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
-      navigate({ to: await fetchHome() });
+      navigate({ to: "/dashboard" });
     } catch (err: any) {
       const msg = String(err.message ?? "");
       toast.error(
@@ -65,7 +63,7 @@ function AuthPage() {
     const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
     if (r.error) { toast.error("Google orqali kirib bo'lmadi"); return; }
     if (r.redirected) return;
-    navigate({ to: await fetchHome() });
+    navigate({ to: "/dashboard" });
   };
 
   return (
@@ -73,15 +71,15 @@ function AuthPage() {
       <aside className="relative hidden overflow-hidden bg-ink p-12 text-ink-foreground lg:flex lg:flex-col lg:justify-between">
         <div className="absolute inset-0 bg-hero opacity-70" />
         <Link to="/" className="relative flex items-center gap-2 font-display text-xl font-bold">
-          <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Target className="size-5" /></span>
+          <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Boxes className="size-5" /></span>
           {BRAND.name}
         </Link>
         <div className="relative space-y-8">
           <h2 className="text-4xl font-bold leading-tight">
-            Har bir so'm reklama byudjeti <span className="text-primary">nazorat ostida.</span>
+            Butun savdo korxonangiz <span className="text-primary">bitta tizimda.</span>
           </h2>
           <ul className="space-y-4 text-lg">
-            {["Meta kabinetlari bir ekranda", "Lidlar avtomatik CRM'ga tushadi", "Byudjetni bir bosishda o'zgartiring", "Mijozlarga tayyor hisobot"].map((t) => (
+            {["Xarid → markaziy ombor → filial", "Filialda POS kassa va kun yakuni", "So'm va $ da pul oqimi", "Investitsiya bilan haqiqiy foyda"].map((t) => (
               <li key={t} className="flex items-center gap-3">
                 <span className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span>
                 {t}
@@ -89,14 +87,14 @@ function AuthPage() {
             ))}
           </ul>
         </div>
-        <p className="relative text-sm opacity-60">Bepul boshlang · Karta talab qilinmaydi</p>
+        <p className="relative text-sm opacity-60">Har bir xodim faqat o'z bo'limini ko'radi</p>
       </aside>
 
       <main className="flex items-center justify-center bg-hero px-6 py-12">
         <div className="w-full max-w-md">
           <div className="mb-8 lg:hidden">
             <Link to="/" className="flex items-center gap-2 font-display text-xl font-bold">
-              <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Target className="size-5" /></span>
+              <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground"><Boxes className="size-5" /></span>
               {BRAND.name}
             </Link>
           </div>
@@ -104,9 +102,9 @@ function AuthPage() {
             <Link to="/auth" search={{ mode: "signin" }} className={`rounded-lg py-2 text-center transition ${!isSignup ? "bg-card shadow-card" : "text-muted-foreground"}`}>Kirish</Link>
             <Link to="/auth" search={{ mode: "signup" }} className={`rounded-lg py-2 text-center transition ${isSignup ? "bg-card shadow-card" : "text-muted-foreground"}`}>Ro'yxatdan o'tish</Link>
           </div>
-          <h1 className="text-3xl font-bold">{isSignup ? "Bepul hisob oching" : "Qaytganingizdan xursandmiz"}</h1>
+          <h1 className="text-3xl font-bold">{isSignup ? "Hisob oching" : "Qaytganingizdan xursandmiz"}</h1>
           <p className="mt-2 text-muted-foreground">
-            {isSignup ? "30 soniya — va birinchi kampaniyangizni boshqarasiz." : "Kabinetingizga kiring va natijalarni ko'ring."}
+            {isSignup ? "Ro'yxatdan o'ting — tashkilot egasi sizga lavozim beradi." : "Ish joyingizga kiring."}
           </p>
 
           <Button type="button" variant="outline" size="xl" className="mt-6 w-full rounded-xl" onClick={google}>
@@ -116,19 +114,6 @@ function AuthPage() {
           <div className="my-6 flex items-center gap-3 text-xs uppercase text-muted-foreground"><span className="h-px flex-1 bg-border" />yoki<span className="h-px flex-1 bg-border" /></div>
 
           <form onSubmit={submit} className="space-y-4">
-            {isSignup && (
-              <div className="space-y-1.5">
-                <Label>Siz kimsiz?</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  {ACCOUNT_TYPES.map((t) => (
-                    <button key={t.value} type="button" onClick={() => setType(t.value)} className={`rounded-xl border p-3 text-left transition ${type === t.value ? "border-primary bg-card ring-2 ring-primary" : "bg-card"}`}>
-                      <p className="font-semibold">{t.label}</p>
-                      <p className="text-xs text-muted-foreground">{t.hint}</p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
             {isSignup && (
               <div className="space-y-1.5">
                 <Label htmlFor="name">Ismingiz</Label>
@@ -149,13 +134,13 @@ function AuthPage() {
               </div>
             </div>
             <Button type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
-              {loading ? <Loader2 className="animate-spin" /> : <>{isSignup ? "Bepul boshlash" : "Kirish"} <ArrowRight /></>}
+              {loading ? <Loader2 className="animate-spin" /> : <>{isSignup ? "Ro'yxatdan o'tish" : "Kirish"} <ArrowRight /></>}
             </Button>
           </form>
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {isSignup ? "Hisobingiz bormi? " : "Hali hisobingiz yo'qmi? "}
             <Link to="/auth" search={{ mode: isSignup ? "signin" : "signup" }} className="font-semibold text-primary">
-              {isSignup ? "Kirish" : "Bepul ro'yxatdan o'ting"}
+              {isSignup ? "Kirish" : "Ro'yxatdan o'ting"}
             </Link>
           </p>
         </div>

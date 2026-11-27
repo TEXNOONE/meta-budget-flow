@@ -1,0 +1,1 @@
+CREATE POLICY "accountant update" ON public.timesheets FOR UPDATE TO authenticated USING (public.has_erp(ARRAY['accountant']::public.erp_role[])) WITH CHECK (public.has_erp(ARRAY['accountant']::public.erp_role[]));

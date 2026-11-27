@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { cashBalance, canEdit, canSeeCost, companyResult, netProfit, payroll, toUZS } from "@/lib/erp";
+
+describe("MTG business rules", () => {
+  it("company profit counts against invested capital (owner's example)", () => {
+    const r = companyResult({ invested: 20000, spent: 1000, netProfit: 1500 });
+    expect(r.remaining).toBe(19000);
+    expect(r.value).toBe(20500);
+    expect(r.profit).toBe(500);
+  });
+  it("company is in loss when net profit does not cover equipment spend", () => {
+    expect(companyResult({ invested: 20000, spent: 1000, netProfit: 400 }).profit).toBe(-600);
+  });
+  it("month net profit subtracts cost, expenses and payroll", () => {
+    expect(netProfit({ revenue: 10000, cogs: 6000, expenses: 1000, payroll: 1500 })).toBe(1500);
+  });
+  it("USD purchase cost converts to so'm by rate", () => {
+    expect(toUZS(10, "USD", 12800)).toBe(128000);
+    expect(toUZS(5000, "UZS", 12800)).toBe(5000);
+  });
+  it("payroll = daily rate × days + bonus − deduction", () => {
+    expect(payroll(100000, 22, 50000, 20000)).toBe(2230000);
+  });
+  it("cash balance keeps so'm and dollars apart", () => {
+    expect(cashBalance(1000000, [{ kind: "in", currency: "USD", amount: 500 }, { kind: "out", currency: "UZS", amount: 200000 }])).toEqual({ uzs: 800000, usd: 500 });
+  });
+  it("only owner and SEO see cost; only owner edits", () => {
+    expect(canSeeCost("seo")).toBe(true);
+    expect(canSeeCost("cashier")).toBe(false);
+    expect(canSeeCost("warehouse")).toBe(false);
+    expect(canEdit("seo")).toBe(false);
+    expect(canEdit("owner")).toBe(true);
+  });
+});

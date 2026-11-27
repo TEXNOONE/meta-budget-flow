@@ -1,0 +1,61 @@
+export type Role = "owner" | "seo" | "warehouse" | "cashier" | "branch_manager" | "accountant";
+export type StaffRole = Exclude<Role, "owner">;
+
+export const ROLE_LABELS: Record<Role, string> = {
+  owner: "Tashkilot egasi",
+  seo: "SEO (bosh menejer)",
+  warehouse: "Omborchi",
+  cashier: "Kassir",
+  branch_manager: "Filial menejeri",
+  accountant: "Hisobchi",
+};
+export const STAFF_ROLES: StaffRole[] = ["seo", "warehouse", "cashier", "branch_manager", "accountant"];
+
+/** Only the owner and SEO may see suppliers and product cost prices. */
+export const canSeeCost = (r: Role | null | undefined) => r === "owner" || r === "seo";
+/** Only the owner may edit or delete records. */
+export const canEdit = (r: Role | null | undefined) => r === "owner";
+
+export const CASH_CATEGORIES = ["savdo tushumi", "xarajat", "ijara", "kommunal", "transport", "ish haqi", "xarid", "investitsiya", "boshqa"] as const;
+/** Categories that are not operating expenses in the profit report (counted elsewhere). */
+export const NON_EXPENSE = ["xarid", "investitsiya", "ish haqi"];
+
+export const toUZS = (amount: number, currency: string, rate: number) => (currency === "USD" ? amount * rate : amount);
+export const toUSD = (amount: number, currency: string, rate: number) => (currency === "USD" ? amount : amount / rate);
+
+export const payroll = (dailyRate: number, days: number, bonus: number, deduction: number) => dailyRate * days + bonus - deduction;
+
+/** Month net profit = sales − cost of goods sold − operating expenses − payroll (same currency). */
+export function netProfit(p: { revenue: number; cogs: number; expenses: number; payroll: number }) {
+  return p.revenue - p.cogs - p.expenses - p.payroll;
+}
+
+/**
+ * Company result vs. invested capital.
+ * remaining = invested − spent on equipment; value = remaining + net profit; profit = value − invested.
+ * Example: 20 000 invested, 1 000 spent, 1 500 net profit → value 20 500, company profit 500.
+ */
+export function companyResult(p: { invested: number; spent: number; netProfit: number }) {
+  const remaining = p.invested - p.spent;
+  const value = remaining + p.netProfit;
+  return { remaining, value, profit: value - p.invested };
+}
+
+type Doc = { kind: string; currency: string; amount: number | string };
+/** Cash balance per currency: retail sales (UZS) plus cash-in docs minus cash-out docs. */
+export function cashBalance(salesUZS: number, docs: Doc[]) {
+  let uzs = salesUZS, usd = 0;
+  for (const d of docs) {
+    const v = Number(d.amount) * (d.kind === "in" ? 1 : -1);
+    if (d.currency === "USD") usd += v; else uzs += v;
+  }
+  return { uzs, usd };
+}
+
+export const thisMonth = () => new Date().toISOString().slice(0, 7);
+export function monthRange(m: string) {
+  const [y, mo] = m.split("-").map(Number) as [number, number];
+  const start = new Date(Date.UTC(y, mo - 1, 1));
+  const end = new Date(Date.UTC(y, mo, 1));
+  return { start: start.toISOString(), end: end.toISOString(), startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) };
+}

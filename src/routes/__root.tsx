@@ -61,8 +61,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Targetly — targetologlar uchun platforma" },
-      { name: "description", content: "Meta reklama byudjeti, lidlar va mijozlarni bitta joyda boshqaring." },
+      { title: "MTG — savdo korxonasi uchun ERP" },
+      { name: "description", content: "Xarid, ombor, filiallar, POS kassa, pul oqimi va foyda hisoboti bitta tizimda." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

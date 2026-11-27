@@ -12,16 +12,20 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as AuthenticatedBudgetRouteImport } from './routes/_authenticated/budget'
-import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
-import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticated/clients'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedLeadsRouteImport } from './routes/_authenticated/leads'
-import { Route as AuthenticatedMetaRouteImport } from './routes/_authenticated/meta'
-import { Route as AuthenticatedSavdoRouteImport } from './routes/_authenticated/savdo'
-import { Route as AuthenticatedVazifalarRouteImport } from './routes/_authenticated/vazifalar'
-import { Route as ApiPublicMetaCallbackRouteImport } from './routes/api/public/meta/callback'
+import { Route as AuthenticatedFiliallarRouteImport } from './routes/_authenticated/filiallar'
+import { Route as AuthenticatedHisobotRouteImport } from './routes/_authenticated/hisobot'
+import { Route as AuthenticatedInventarizatsiyaRouteImport } from './routes/_authenticated/inventarizatsiya'
+import { Route as AuthenticatedInvestitsiyaRouteImport } from './routes/_authenticated/investitsiya'
+import { Route as AuthenticatedKunYakuniRouteImport } from './routes/_authenticated/kun-yakuni'
+import { Route as AuthenticatedOmborRouteImport } from './routes/_authenticated/ombor'
+import { Route as AuthenticatedPosRouteImport } from './routes/_authenticated/pos'
+import { Route as AuthenticatedPulOqimiRouteImport } from './routes/_authenticated/pul-oqimi'
+import { Route as AuthenticatedTabelRouteImport } from './routes/_authenticated/tabel'
+import { Route as AuthenticatedTaminotchilarRouteImport } from './routes/_authenticated/taminotchilar'
+import { Route as AuthenticatedTovarlarRouteImport } from './routes/_authenticated/tovarlar'
+import { Route as AuthenticatedXaridRouteImport } from './routes/_authenticated/xarid'
+import { Route as AuthenticatedXodimlarRouteImport } from './routes/_authenticated/xodimlar'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,152 +41,198 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedBudgetRoute = AuthenticatedBudgetRouteImport.update({
-  id: '/budget',
-  path: '/budget',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedCampaignsRoute = AuthenticatedCampaignsRouteImport.update({
-  id: '/campaigns',
-  path: '/campaigns',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedClientsRoute = AuthenticatedClientsRouteImport.update({
-  id: '/clients',
-  path: '/clients',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedLeadsRoute = AuthenticatedLeadsRouteImport.update({
-  id: '/leads',
-  path: '/leads',
+const AuthenticatedFiliallarRoute = AuthenticatedFiliallarRouteImport.update({
+  id: '/filiallar',
+  path: '/filiallar',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedMetaRoute = AuthenticatedMetaRouteImport.update({
-  id: '/meta',
-  path: '/meta',
+const AuthenticatedHisobotRoute = AuthenticatedHisobotRouteImport.update({
+  id: '/hisobot',
+  path: '/hisobot',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedSavdoRoute = AuthenticatedSavdoRouteImport.update({
-  id: '/savdo',
-  path: '/savdo',
+const AuthenticatedInventarizatsiyaRoute =
+  AuthenticatedInventarizatsiyaRouteImport.update({
+    id: '/inventarizatsiya',
+    path: '/inventarizatsiya',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedInvestitsiyaRoute =
+  AuthenticatedInvestitsiyaRouteImport.update({
+    id: '/investitsiya',
+    path: '/investitsiya',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedKunYakuniRoute = AuthenticatedKunYakuniRouteImport.update({
+  id: '/kun-yakuni',
+  path: '/kun-yakuni',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedVazifalarRoute = AuthenticatedVazifalarRouteImport.update({
-  id: '/vazifalar',
-  path: '/vazifalar',
+const AuthenticatedOmborRoute = AuthenticatedOmborRouteImport.update({
+  id: '/ombor',
+  path: '/ombor',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ApiPublicMetaCallbackRoute = ApiPublicMetaCallbackRouteImport.update({
-  id: '/api/public/meta/callback',
-  path: '/api/public/meta/callback',
-  getParentRoute: () => rootRouteImport,
+const AuthenticatedPosRoute = AuthenticatedPosRouteImport.update({
+  id: '/pos',
+  path: '/pos',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPulOqimiRoute = AuthenticatedPulOqimiRouteImport.update({
+  id: '/pul-oqimi',
+  path: '/pul-oqimi',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTabelRoute = AuthenticatedTabelRouteImport.update({
+  id: '/tabel',
+  path: '/tabel',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTaminotchilarRoute =
+  AuthenticatedTaminotchilarRouteImport.update({
+    id: '/taminotchilar',
+    path: '/taminotchilar',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedTovarlarRoute = AuthenticatedTovarlarRouteImport.update({
+  id: '/tovarlar',
+  path: '/tovarlar',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedXaridRoute = AuthenticatedXaridRouteImport.update({
+  id: '/xarid',
+  path: '/xarid',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedXodimlarRoute = AuthenticatedXodimlarRouteImport.update({
+  id: '/xodimlar',
+  path: '/xodimlar',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/admin': typeof AuthenticatedAdminRoute
-  '/budget': typeof AuthenticatedBudgetRoute
-  '/campaigns': typeof AuthenticatedCampaignsRoute
-  '/clients': typeof AuthenticatedClientsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/leads': typeof AuthenticatedLeadsRoute
-  '/meta': typeof AuthenticatedMetaRoute
-  '/savdo': typeof AuthenticatedSavdoRoute
-  '/vazifalar': typeof AuthenticatedVazifalarRoute
-  '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
+  '/filiallar': typeof AuthenticatedFiliallarRoute
+  '/hisobot': typeof AuthenticatedHisobotRoute
+  '/inventarizatsiya': typeof AuthenticatedInventarizatsiyaRoute
+  '/investitsiya': typeof AuthenticatedInvestitsiyaRoute
+  '/kun-yakuni': typeof AuthenticatedKunYakuniRoute
+  '/ombor': typeof AuthenticatedOmborRoute
+  '/pos': typeof AuthenticatedPosRoute
+  '/pul-oqimi': typeof AuthenticatedPulOqimiRoute
+  '/tabel': typeof AuthenticatedTabelRoute
+  '/taminotchilar': typeof AuthenticatedTaminotchilarRoute
+  '/tovarlar': typeof AuthenticatedTovarlarRoute
+  '/xarid': typeof AuthenticatedXaridRoute
+  '/xodimlar': typeof AuthenticatedXodimlarRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/admin': typeof AuthenticatedAdminRoute
-  '/budget': typeof AuthenticatedBudgetRoute
-  '/campaigns': typeof AuthenticatedCampaignsRoute
-  '/clients': typeof AuthenticatedClientsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/leads': typeof AuthenticatedLeadsRoute
-  '/meta': typeof AuthenticatedMetaRoute
-  '/savdo': typeof AuthenticatedSavdoRoute
-  '/vazifalar': typeof AuthenticatedVazifalarRoute
-  '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
+  '/filiallar': typeof AuthenticatedFiliallarRoute
+  '/hisobot': typeof AuthenticatedHisobotRoute
+  '/inventarizatsiya': typeof AuthenticatedInventarizatsiyaRoute
+  '/investitsiya': typeof AuthenticatedInvestitsiyaRoute
+  '/kun-yakuni': typeof AuthenticatedKunYakuniRoute
+  '/ombor': typeof AuthenticatedOmborRoute
+  '/pos': typeof AuthenticatedPosRoute
+  '/pul-oqimi': typeof AuthenticatedPulOqimiRoute
+  '/tabel': typeof AuthenticatedTabelRoute
+  '/taminotchilar': typeof AuthenticatedTaminotchilarRoute
+  '/tovarlar': typeof AuthenticatedTovarlarRoute
+  '/xarid': typeof AuthenticatedXaridRoute
+  '/xodimlar': typeof AuthenticatedXodimlarRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/_authenticated/admin': typeof AuthenticatedAdminRoute
-  '/_authenticated/budget': typeof AuthenticatedBudgetRoute
-  '/_authenticated/campaigns': typeof AuthenticatedCampaignsRoute
-  '/_authenticated/clients': typeof AuthenticatedClientsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/leads': typeof AuthenticatedLeadsRoute
-  '/_authenticated/meta': typeof AuthenticatedMetaRoute
-  '/_authenticated/savdo': typeof AuthenticatedSavdoRoute
-  '/_authenticated/vazifalar': typeof AuthenticatedVazifalarRoute
-  '/api/public/meta/callback': typeof ApiPublicMetaCallbackRoute
+  '/_authenticated/filiallar': typeof AuthenticatedFiliallarRoute
+  '/_authenticated/hisobot': typeof AuthenticatedHisobotRoute
+  '/_authenticated/inventarizatsiya': typeof AuthenticatedInventarizatsiyaRoute
+  '/_authenticated/investitsiya': typeof AuthenticatedInvestitsiyaRoute
+  '/_authenticated/kun-yakuni': typeof AuthenticatedKunYakuniRoute
+  '/_authenticated/ombor': typeof AuthenticatedOmborRoute
+  '/_authenticated/pos': typeof AuthenticatedPosRoute
+  '/_authenticated/pul-oqimi': typeof AuthenticatedPulOqimiRoute
+  '/_authenticated/tabel': typeof AuthenticatedTabelRoute
+  '/_authenticated/taminotchilar': typeof AuthenticatedTaminotchilarRoute
+  '/_authenticated/tovarlar': typeof AuthenticatedTovarlarRoute
+  '/_authenticated/xarid': typeof AuthenticatedXaridRoute
+  '/_authenticated/xodimlar': typeof AuthenticatedXodimlarRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
-    | '/admin'
-    | '/budget'
-    | '/campaigns'
-    | '/clients'
     | '/dashboard'
-    | '/leads'
-    | '/meta'
-    | '/savdo'
-    | '/vazifalar'
-    | '/api/public/meta/callback'
+    | '/filiallar'
+    | '/hisobot'
+    | '/inventarizatsiya'
+    | '/investitsiya'
+    | '/kun-yakuni'
+    | '/ombor'
+    | '/pos'
+    | '/pul-oqimi'
+    | '/tabel'
+    | '/taminotchilar'
+    | '/tovarlar'
+    | '/xarid'
+    | '/xodimlar'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
-    | '/admin'
-    | '/budget'
-    | '/campaigns'
-    | '/clients'
     | '/dashboard'
-    | '/leads'
-    | '/meta'
-    | '/savdo'
-    | '/vazifalar'
-    | '/api/public/meta/callback'
+    | '/filiallar'
+    | '/hisobot'
+    | '/inventarizatsiya'
+    | '/investitsiya'
+    | '/kun-yakuni'
+    | '/ombor'
+    | '/pos'
+    | '/pul-oqimi'
+    | '/tabel'
+    | '/taminotchilar'
+    | '/tovarlar'
+    | '/xarid'
+    | '/xodimlar'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
-    | '/_authenticated/admin'
-    | '/_authenticated/budget'
-    | '/_authenticated/campaigns'
-    | '/_authenticated/clients'
     | '/_authenticated/dashboard'
-    | '/_authenticated/leads'
-    | '/_authenticated/meta'
-    | '/_authenticated/savdo'
-    | '/_authenticated/vazifalar'
-    | '/api/public/meta/callback'
+    | '/_authenticated/filiallar'
+    | '/_authenticated/hisobot'
+    | '/_authenticated/inventarizatsiya'
+    | '/_authenticated/investitsiya'
+    | '/_authenticated/kun-yakuni'
+    | '/_authenticated/ombor'
+    | '/_authenticated/pos'
+    | '/_authenticated/pul-oqimi'
+    | '/_authenticated/tabel'
+    | '/_authenticated/taminotchilar'
+    | '/_authenticated/tovarlar'
+    | '/_authenticated/xarid'
+    | '/_authenticated/xodimlar'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
-  ApiPublicMetaCallbackRoute: typeof ApiPublicMetaCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -208,34 +258,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/budget': {
-      id: '/_authenticated/budget'
-      path: '/budget'
-      fullPath: '/budget'
-      preLoaderRoute: typeof AuthenticatedBudgetRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/campaigns': {
-      id: '/_authenticated/campaigns'
-      path: '/campaigns'
-      fullPath: '/campaigns'
-      preLoaderRoute: typeof AuthenticatedCampaignsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/clients': {
-      id: '/_authenticated/clients'
-      path: '/clients'
-      fullPath: '/clients'
-      preLoaderRoute: typeof AuthenticatedClientsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -243,66 +265,132 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/leads': {
-      id: '/_authenticated/leads'
-      path: '/leads'
-      fullPath: '/leads'
-      preLoaderRoute: typeof AuthenticatedLeadsRouteImport
+    '/_authenticated/filiallar': {
+      id: '/_authenticated/filiallar'
+      path: '/filiallar'
+      fullPath: '/filiallar'
+      preLoaderRoute: typeof AuthenticatedFiliallarRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/meta': {
-      id: '/_authenticated/meta'
-      path: '/meta'
-      fullPath: '/meta'
-      preLoaderRoute: typeof AuthenticatedMetaRouteImport
+    '/_authenticated/hisobot': {
+      id: '/_authenticated/hisobot'
+      path: '/hisobot'
+      fullPath: '/hisobot'
+      preLoaderRoute: typeof AuthenticatedHisobotRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/savdo': {
-      id: '/_authenticated/savdo'
-      path: '/savdo'
-      fullPath: '/savdo'
-      preLoaderRoute: typeof AuthenticatedSavdoRouteImport
+    '/_authenticated/inventarizatsiya': {
+      id: '/_authenticated/inventarizatsiya'
+      path: '/inventarizatsiya'
+      fullPath: '/inventarizatsiya'
+      preLoaderRoute: typeof AuthenticatedInventarizatsiyaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/vazifalar': {
-      id: '/_authenticated/vazifalar'
-      path: '/vazifalar'
-      fullPath: '/vazifalar'
-      preLoaderRoute: typeof AuthenticatedVazifalarRouteImport
+    '/_authenticated/investitsiya': {
+      id: '/_authenticated/investitsiya'
+      path: '/investitsiya'
+      fullPath: '/investitsiya'
+      preLoaderRoute: typeof AuthenticatedInvestitsiyaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/public/meta/callback': {
-      id: '/api/public/meta/callback'
-      path: '/api/public/meta/callback'
-      fullPath: '/api/public/meta/callback'
-      preLoaderRoute: typeof ApiPublicMetaCallbackRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_authenticated/kun-yakuni': {
+      id: '/_authenticated/kun-yakuni'
+      path: '/kun-yakuni'
+      fullPath: '/kun-yakuni'
+      preLoaderRoute: typeof AuthenticatedKunYakuniRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ombor': {
+      id: '/_authenticated/ombor'
+      path: '/ombor'
+      fullPath: '/ombor'
+      preLoaderRoute: typeof AuthenticatedOmborRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pos': {
+      id: '/_authenticated/pos'
+      path: '/pos'
+      fullPath: '/pos'
+      preLoaderRoute: typeof AuthenticatedPosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pul-oqimi': {
+      id: '/_authenticated/pul-oqimi'
+      path: '/pul-oqimi'
+      fullPath: '/pul-oqimi'
+      preLoaderRoute: typeof AuthenticatedPulOqimiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tabel': {
+      id: '/_authenticated/tabel'
+      path: '/tabel'
+      fullPath: '/tabel'
+      preLoaderRoute: typeof AuthenticatedTabelRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/taminotchilar': {
+      id: '/_authenticated/taminotchilar'
+      path: '/taminotchilar'
+      fullPath: '/taminotchilar'
+      preLoaderRoute: typeof AuthenticatedTaminotchilarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tovarlar': {
+      id: '/_authenticated/tovarlar'
+      path: '/tovarlar'
+      fullPath: '/tovarlar'
+      preLoaderRoute: typeof AuthenticatedTovarlarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/xarid': {
+      id: '/_authenticated/xarid'
+      path: '/xarid'
+      fullPath: '/xarid'
+      preLoaderRoute: typeof AuthenticatedXaridRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/xodimlar': {
+      id: '/_authenticated/xodimlar'
+      path: '/xodimlar'
+      fullPath: '/xodimlar'
+      preLoaderRoute: typeof AuthenticatedXodimlarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
-  AuthenticatedBudgetRoute: typeof AuthenticatedBudgetRoute
-  AuthenticatedCampaignsRoute: typeof AuthenticatedCampaignsRoute
-  AuthenticatedClientsRoute: typeof AuthenticatedClientsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedLeadsRoute: typeof AuthenticatedLeadsRoute
-  AuthenticatedMetaRoute: typeof AuthenticatedMetaRoute
-  AuthenticatedSavdoRoute: typeof AuthenticatedSavdoRoute
-  AuthenticatedVazifalarRoute: typeof AuthenticatedVazifalarRoute
+  AuthenticatedFiliallarRoute: typeof AuthenticatedFiliallarRoute
+  AuthenticatedHisobotRoute: typeof AuthenticatedHisobotRoute
+  AuthenticatedInventarizatsiyaRoute: typeof AuthenticatedInventarizatsiyaRoute
+  AuthenticatedInvestitsiyaRoute: typeof AuthenticatedInvestitsiyaRoute
+  AuthenticatedKunYakuniRoute: typeof AuthenticatedKunYakuniRoute
+  AuthenticatedOmborRoute: typeof AuthenticatedOmborRoute
+  AuthenticatedPosRoute: typeof AuthenticatedPosRoute
+  AuthenticatedPulOqimiRoute: typeof AuthenticatedPulOqimiRoute
+  AuthenticatedTabelRoute: typeof AuthenticatedTabelRoute
+  AuthenticatedTaminotchilarRoute: typeof AuthenticatedTaminotchilarRoute
+  AuthenticatedTovarlarRoute: typeof AuthenticatedTovarlarRoute
+  AuthenticatedXaridRoute: typeof AuthenticatedXaridRoute
+  AuthenticatedXodimlarRoute: typeof AuthenticatedXodimlarRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
-  AuthenticatedBudgetRoute: AuthenticatedBudgetRoute,
-  AuthenticatedCampaignsRoute: AuthenticatedCampaignsRoute,
-  AuthenticatedClientsRoute: AuthenticatedClientsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedLeadsRoute: AuthenticatedLeadsRoute,
-  AuthenticatedMetaRoute: AuthenticatedMetaRoute,
-  AuthenticatedSavdoRoute: AuthenticatedSavdoRoute,
-  AuthenticatedVazifalarRoute: AuthenticatedVazifalarRoute,
+  AuthenticatedFiliallarRoute: AuthenticatedFiliallarRoute,
+  AuthenticatedHisobotRoute: AuthenticatedHisobotRoute,
+  AuthenticatedInventarizatsiyaRoute: AuthenticatedInventarizatsiyaRoute,
+  AuthenticatedInvestitsiyaRoute: AuthenticatedInvestitsiyaRoute,
+  AuthenticatedKunYakuniRoute: AuthenticatedKunYakuniRoute,
+  AuthenticatedOmborRoute: AuthenticatedOmborRoute,
+  AuthenticatedPosRoute: AuthenticatedPosRoute,
+  AuthenticatedPulOqimiRoute: AuthenticatedPulOqimiRoute,
+  AuthenticatedTabelRoute: AuthenticatedTabelRoute,
+  AuthenticatedTaminotchilarRoute: AuthenticatedTaminotchilarRoute,
+  AuthenticatedTovarlarRoute: AuthenticatedTovarlarRoute,
+  AuthenticatedXaridRoute: AuthenticatedXaridRoute,
+  AuthenticatedXodimlarRoute: AuthenticatedXodimlarRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -312,7 +400,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
-  ApiPublicMetaCallbackRoute: ApiPublicMetaCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

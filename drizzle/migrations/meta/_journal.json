@@ -29,6 +29,27 @@
       "when": 1793389877069,
       "tag": "0003_account_type",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795797556401,
+      "tag": "0004_mtg_erp_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795797617554,
+      "tag": "0005_timesheet_accountant_update",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795797637409,
+      "tag": "0006_timesheet_update_fix",
+      "breakpoints": true
     }
   ]
 }

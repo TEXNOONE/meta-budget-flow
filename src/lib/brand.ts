@@ -1,22 +1,11 @@
-// Brand name is a placeholder until the owner picks a final name.
 export const BRAND = {
-  name: "Targetly",
-  tagline: "Targetologlar uchun boshqaruv markazi",
+  name: "MTG",
+  tagline: "Savdo korxonasi uchun ERP tizimi",
 };
 
-export const LEAD_STATUSES = [
-  { value: "new", label: "Yangi" },
-  { value: "contacted", label: "Bog'lanildi" },
-  { value: "qualified", label: "Qiziqqan" },
-  { value: "won", label: "Sotildi" },
-  { value: "lost", label: "Rad etdi" },
-] as const;
+export type Currency = "USD" | "UZS";
 
-export type LeadStatus = (typeof LEAD_STATUSES)[number]["value"];
-
-export const statusLabel = (s: string) => LEAD_STATUSES.find((x) => x.value === s)?.label ?? s;
-
-export const fmtMoney = (n: number, currency = "USD") =>
-  new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(n || 0);
-
-export const fmtNum = (n: number) => new Intl.NumberFormat("en-US").format(Math.round(n || 0));
+export const fmtUZS = (n: number) => `${new Intl.NumberFormat("ru-RU").format(Math.round(n || 0))} so'm`;
+export const fmtUSD = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n || 0);
+export const fmtMoney = (n: number, currency: string = "UZS") => (currency === "USD" ? fmtUSD(n) : fmtUZS(n));
+export const fmtNum = (n: number) => new Intl.NumberFormat("ru-RU").format(Math.round((n || 0) * 100) / 100);

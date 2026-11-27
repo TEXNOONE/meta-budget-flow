@@ -1,0 +1,2 @@
+DROP POLICY "accountant update" ON public.timesheets;
+CREATE POLICY "accountant update" ON public.timesheets FOR UPDATE TO authenticated USING (public.my_role()='accountant') WITH CHECK (public.my_role()='accountant');

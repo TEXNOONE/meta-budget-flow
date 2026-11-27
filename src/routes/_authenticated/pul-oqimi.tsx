@@ -1,0 +1,97 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { AppShell, Stat, useMe } from "@/components/AppShell";
+import { supabase } from "@/integrations/supabase/client";
+import { BranchPick, CURRENCIES, Panel, Pick, Table, errMsg, useBranches, useRate } from "@/components/erp";
+import { fmtMoney, fmtUSD, fmtUZS } from "@/lib/brand";
+import { CASH_CATEGORIES, cashBalance } from "@/lib/erp";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+export const Route = createFileRoute("/_authenticated/pul-oqimi")({
+  head: () => ({ meta: [{ title: "Pul oqimi — MTG" }, { name: "description", content: "Kirim va chiqim hujjatlari, so'm va dollar kassasi." }] }),
+  component: Page,
+});
+
+function Page() {
+  const me = useMe().data;
+  const qc = useQueryClient();
+  const rate = useRate().data ?? 12800;
+  const branches = useBranches();
+  const isBranch = me?.role === "cashier" || me?.role === "branch_manager";
+  const docs = useQuery({ queryKey: ["cash_docs"], queryFn: async () => (await supabase.from("cash_docs").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(500)).data ?? [] });
+  const sales = useQuery({ queryKey: ["sales-sum"], queryFn: async () => (await supabase.from("sales").select("total_uzs")).data ?? [] });
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ kind: "out", category: "xarajat", currency: "UZS", amount: "", branch: "", date: new Date().toISOString().slice(0, 10), note: "" });
+  const [newRate, setNewRate] = useState("");
+  const save = useMutation({
+    mutationFn: async () => {
+      const amount = Number(f.amount);
+      if (!(amount > 0)) throw new Error("Summani kiriting");
+      const { error } = await supabase.from("cash_docs").insert({ kind: f.kind, category: f.category, currency: f.currency, amount, branch_id: isBranch ? me?.branchId ?? null : f.branch || null, date: f.date, note: f.note || null });
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries(); setOpen(false); toast.success("Hujjat saqlandi"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const setRate = useMutation({
+    mutationFn: async () => { const r = Number(newRate); if (!(r > 0)) throw new Error("Kursni kiriting"); const { error } = await supabase.from("exchange_rates").insert({ rate: r }); if (error) throw error; },
+    onSuccess: () => { setNewRate(""); qc.invalidateQueries({ queryKey: ["rate"] }); toast.success("Kurs yangilandi"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const del = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.from("cash_docs").delete().eq("id", id); if (error) throw error; },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["cash_docs"] }),
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const rows = docs.data ?? [];
+  const salesUZS = (sales.data ?? []).reduce((s, x) => s + Number(x.total_uzs), 0);
+  const bal = cashBalance(salesUZS, rows);
+  const bName = new Map((branches.data ?? []).map((b) => [b.id, b.name]));
+  const canRate = me?.isMgr || me?.role === "accountant";
+  return (
+    <AppShell title="Pul oqimi" roles={["owner", "seo", "accountant", "branch_manager", "cashier"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Kirim / chiqim</Button>}>
+      {!isBranch && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat accent label="Umumiy kassa (so'm)" value={fmtUZS(bal.uzs)} hint="Sotuvlar + kirim − chiqim" />
+          <Stat label="Umumiy kassa ($)" value={fmtUSD(bal.usd)} />
+          <Stat label="Jami balans $ da" value={fmtUSD(bal.usd + bal.uzs / rate)} hint={`Kurs: 1 $ = ${fmtUZS(rate)}`} />
+          {canRate && <Panel title="Dollar kursi"><div className="flex gap-2"><Input type="number" placeholder={String(rate)} value={newRate} onChange={(e) => setNewRate(e.target.value)} /><Button variant="ink" onClick={() => setRate.mutate()}>Saqlash</Button></div></Panel>}
+        </div>
+      )}
+      <Table head={["Sana", "Turi", "Kategoriya", "Summa", "Filial", "Izoh", ""]} empty={rows.length === 0}>
+        {rows.map((d) => (
+          <tr key={d.id} className="border-t">
+            <td className="p-3 text-xs">{d.date}</td>
+            <td className="p-3"><span className={`rounded px-2 py-0.5 text-xs font-semibold ${d.kind === "in" ? "bg-primary-soft text-primary" : "bg-muted"}`}>{d.kind === "in" ? "Kirim" : "Chiqim"}</span></td>
+            <td className="p-3 text-xs">{d.category}</td>
+            <td className="p-3 font-semibold">{d.kind === "in" ? "+" : "−"}{fmtMoney(Number(d.amount), d.currency)}</td>
+            <td className="p-3 text-xs">{d.branch_id ? bName.get(d.branch_id) : "Markaz"}</td>
+            <td className="p-3 text-xs text-muted-foreground">{d.note ?? "—"}</td>
+            <td className="p-3">{me?.isOwner && <Button size="icon" variant="ghost" onClick={() => confirm("O'chirilsinmi?") && del.mutate(d.id)}><Trash2 /></Button>}</td>
+          </tr>
+        ))}
+      </Table>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Kirim / chiqim hujjati</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label>Turi</Label><Pick value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={[{ value: "in", label: "Kirim" }, { value: "out", label: "Chiqim" }]} /></div>
+            <div><Label>Kategoriya</Label><Pick value={f.category} onChange={(v) => setF({ ...f, category: v })} options={CASH_CATEGORIES.map((c) => ({ value: c, label: c }))} /></div>
+            <div><Label>Valyuta</Label><Pick value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={CURRENCIES} /></div>
+            <div><Label>Summa</Label><Input type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
+            <div><Label>Sana</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
+            {!isBranch && <div><Label>Filial (ixtiyoriy)</Label><BranchPick value={f.branch} onChange={(v) => setF({ ...f, branch: v })} className="w-full" /></div>}
+            <div className="col-span-2"><Label>Izoh</Label><Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+          </div>
+          <DialogFooter><Button variant="hero" disabled={save.isPending} onClick={() => save.mutate()}>Saqlash</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </AppShell>
+  );
+}

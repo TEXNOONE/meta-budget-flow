@@ -1,97 +1,53 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AppShell, Stat } from "@/components/AppShell";
-import { AccountPicker, ConnectMetaCta } from "@/components/AccountPicker";
-import { useAdAccount } from "@/hooks/use-ad-account";
-import { getAccountInsights } from "@/lib/meta.functions";
+import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { fmtMoney, fmtNum, LEAD_STATUSES } from "@/lib/brand";
+import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
+import { cashBalance, monthRange, thisMonth } from "@/lib/erp";
+import { useRate } from "@/components/erp";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Bosh panel — Targetly" }] }),
+  head: () => ({ meta: [{ title: "Bosh panel — MTG" }, { name: "description", content: "MTG korxona holati: kassa, sotuv va ombor." }] }),
   component: Dashboard,
 });
 
 function Dashboard() {
-  const ad = useAdAccount();
-  const [preset, setPreset] = useState("last_7d");
-  const insightsFn = useServerFn(getAccountInsights);
-  const insights = useQuery({
-    queryKey: ["insights", ad.accountId, preset],
-    queryFn: () => insightsFn({ data: { accountId: ad.accountId!, datePreset: preset } }),
-    enabled: !!ad.accountId,
+  const me = useMe().data;
+  const rate = useRate().data ?? 12800;
+  const today = new Date().toISOString().slice(0, 10);
+  const { start } = monthRange(thisMonth());
+  const q = useQuery({
+    queryKey: ["dash", me?.role],
+    enabled: !!me?.role,
+    queryFn: async () => {
+      const [sales, docs, stock, costs] = await Promise.all([
+        supabase.from("sales").select("total_uzs, payment, created_at"),
+        supabase.from("cash_docs").select("kind, currency, amount"),
+        supabase.from("stock").select("qty, product_id, branch_id"),
+        me?.isMgr ? supabase.from("product_costs").select("product_id, cost_usd") : Promise.resolve({ data: [] as { product_id: string; cost_usd: number }[] }),
+      ]);
+      return { sales: sales.data ?? [], docs: docs.data ?? [], stock: stock.data ?? [], costs: costs.data ?? [] };
+    },
   });
-  const leads = useQuery({
-    queryKey: ["leads-summary"],
-    queryFn: async () => (await supabase.from("leads").select("status, created_at")).data ?? [],
-  });
-  const cur = ad.account?.currency ?? "USD";
-  const i = insights.data;
-  const total = leads.data?.length ?? 0;
-  const won = leads.data?.filter((l) => l.status === "won").length ?? 0;
-  const today = leads.data?.filter((l) => new Date(l.created_at).toDateString() === new Date().toDateString()).length ?? 0;
+  const d = q.data;
+  const salesAll = (d?.sales ?? []).reduce((s, x) => s + Number(x.total_uzs), 0);
+  const todaySales = (d?.sales ?? []).filter((x) => x.created_at.slice(0, 10) === today);
+  const monthSales = (d?.sales ?? []).filter((x) => x.created_at >= start).reduce((s, x) => s + Number(x.total_uzs), 0);
+  const bal = cashBalance(salesAll, d?.docs ?? []);
+  const costMap = new Map((d?.costs ?? []).map((c) => [c.product_id, Number(c.cost_usd)]));
+  const stockValue = (d?.stock ?? []).reduce((s, x) => s + Number(x.qty) * (costMap.get(x.product_id) ?? 0), 0);
+  const units = (d?.stock ?? []).reduce((s, x) => s + Number(x.qty), 0);
 
   return (
-    <AppShell title="Bosh panel" actions={<AccountPicker ad={ad} preset={preset} setPreset={setPreset} />}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat accent label="Reklama sarfi" value={i ? fmtMoney(i.spend, cur) : "—"} hint="Tanlangan davr" />
-        <Stat label="Meta lidlar" value={i ? fmtNum(i.leads) : "—"} hint={i ? `CPL: ${fmtMoney(i.cpl, cur)}` : undefined} />
-        <Stat label="CTR" value={i ? `${i.ctr.toFixed(2)}%` : "—"} hint={i ? `CPC: ${fmtMoney(i.cpc, cur)}` : undefined} />
-        <Stat label="Ko'rishlar" value={i ? fmtNum(i.impressions) : "—"} hint={i ? `Qamrov: ${fmtNum(i.reach)}` : undefined} />
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border bg-card p-6 shadow-card lg:col-span-2">
-          <h3 className="font-bold">Kunlik sarf va lidlar</h3>
-          {!ad.status.data?.connected ? (
-            <div className="mt-4"><ConnectMetaCta /></div>
-          ) : insights.isLoading ? (
-            <p className="py-20 text-center text-sm text-muted-foreground">Yuklanmoqda…</p>
-          ) : insights.error ? (
-            <p className="py-20 text-center text-sm text-destructive">{(insights.error as Error).message}</p>
-          ) : (
-            <div className="mt-4 h-72">
-              <ResponsiveContainer>
-                <AreaChart data={i?.daily ?? []}>
-                  <defs>
-                    <linearGradient id="g" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.4} />
-                      <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="date" fontSize={11} stroke="var(--muted-foreground)" />
-                  <YAxis fontSize={11} stroke="var(--muted-foreground)" />
-                  <Tooltip />
-                  <Area type="monotone" dataKey="spend" name="Sarf" stroke="var(--chart-1)" fill="url(#g)" strokeWidth={2} />
-                  <Area type="monotone" dataKey="leads" name="Lidlar" stroke="var(--chart-2)" fill="transparent" strokeWidth={2} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-        <div className="rounded-2xl border bg-card p-6 shadow-card">
-          <h3 className="font-bold">CRM voronkasi</h3>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-            <div><p className="font-display text-2xl font-bold">{total}</p><p className="text-xs text-muted-foreground">Jami</p></div>
-            <div><p className="font-display text-2xl font-bold">{today}</p><p className="text-xs text-muted-foreground">Bugun</p></div>
-            <div><p className="font-display text-2xl font-bold text-primary">{total ? Math.round((won / total) * 100) : 0}%</p><p className="text-xs text-muted-foreground">Konversiya</p></div>
-          </div>
-          <div className="mt-6 space-y-3">
-            {LEAD_STATUSES.map((s) => {
-              const n = leads.data?.filter((l) => l.status === s.value).length ?? 0;
-              return (
-                <div key={s.value}>
-                  <div className="flex justify-between text-sm"><span>{s.label}</span><span className="font-semibold">{n}</span></div>
-                  <div className="mt-1 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${total ? (n / total) * 100 : 0}%` }} /></div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+    <AppShell title="Bosh panel">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat accent label="Bugungi sotuv" value={fmtUZS(todaySales.reduce((s, x) => s + Number(x.total_uzs), 0))} hint={`${todaySales.length} ta chek`} />
+        <Stat label="Shu oy sotuv" value={fmtUZS(monthSales)} />
+        {(me?.isMgr || me?.role === "accountant") && <Stat label="Umumiy kassa (so'm)" value={fmtUZS(bal.uzs)} />}
+        {(me?.isMgr || me?.role === "accountant") && <Stat label="Umumiy kassa ($)" value={fmtUSD(bal.usd)} />}
+        <Stat label="Ombordagi tovar" value={`${fmtNum(units)} birlik`} />
+        {me?.isMgr && <Stat label="Ombor qiymati (tannarx)" value={fmtUSD(stockValue)} hint={fmtUZS(stockValue * rate)} />}
+        <Stat label="Dollar kursi" value={fmtUZS(rate)} hint="1 $ uchun" />
       </div>
     </AppShell>
   );
