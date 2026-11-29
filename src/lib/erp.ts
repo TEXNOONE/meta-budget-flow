@@ -16,7 +16,7 @@ export const canSeeCost = (r: Role | null | undefined) => r === "owner" || r ===
 /** Only the owner may edit or delete records. */
 export const canEdit = (r: Role | null | undefined) => r === "owner";
 
-export const CASH_CATEGORIES = ["savdo tushumi", "xarajat", "ijara", "kommunal", "transport", "ish haqi", "xarid", "investitsiya", "boshqa"] as const;
+export const CASH_CATEGORIES = ["savdo tushumi", "xarajat", "ijara", "kommunal", "transport", "ish haqi", "xarid", "soliq", "investitsiya", "boshqa"] as const;
 /** Categories that are not operating expenses in the profit report (counted elsewhere). */
 export const NON_EXPENSE = ["xarid", "investitsiya", "ish haqi"];
 
