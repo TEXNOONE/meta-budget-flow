@@ -6,9 +6,10 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { notifyEvent } from "@/lib/telegram.functions";
 import { DocPdf } from "@/components/DocPdf";
-import { AppShell, useMe } from "@/components/AppShell";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { BranchPick, LinesEditor, Panel, Table, errMsg, useBranches, useStock, validLines, type Line } from "@/components/erp";
+import { BranchPick, LinesEditor, Table, errMsg, useBranches, useStock, validLines, type Line } from "@/components/erp";
 import { fmtNum } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,14 +51,18 @@ function Page() {
   const rows = (stock.data ?? []).filter((s) => Number(s.qty) !== 0);
   return (
     <AppShell title="Markaziy ombor" actions={canSend && <Button variant="hero" onClick={() => setOpen(true)}><Send /> Filialga jo'natish</Button>}>
-      <div className="grid gap-6 xl:grid-cols-2">
-        <div>
-          <h2 className="mb-3 font-display text-lg font-bold">Qoldiqlar</h2>
-          <Table head={["Tovar", "Artikul", "Soni"]} empty={rows.length === 0}>
+      <Tabs defaultValue="stock">
+        <TabsList className="mb-4"><TabsTrigger value="stock">Ombor qoldig'i</TabsTrigger><TabsTrigger value="history">Jo'natmalar tarixi</TabsTrigger></TabsList>
+        <TabsContent value="stock">
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            <Stat label="Tovar turlari" value={fmtNum(rows.length)} />
+            <Stat accent label="Omborda jami tovar" value={fmtNum(rows.reduce((a, s) => a + Number(s.qty), 0))} hint="barcha tovarlar soni" />
+          </div>
+          <Table head={["Tovar", "Artikul", "Qolgan soni"]} empty={rows.length === 0}>
             {rows.map((s) => <tr key={s.product_id} className="border-t"><td className="p-3 font-semibold">{s.products?.name}</td><td className="p-3 text-xs">{s.products?.sku ?? "—"}</td><td className="p-3">{fmtNum(Number(s.qty))} {s.products?.unit}</td></tr>)}
           </Table>
-        </div>
-        <Panel title="Jo'natmalar tarixi">
+        </TabsContent>
+        <TabsContent value="history">
           <div className="space-y-2">
             {(transfers.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">Hali jo'natma yo'q.</p>}
             {(transfers.data ?? []).map((t) => (
@@ -67,8 +72,8 @@ function Page() {
               </div>
             ))}
           </div>
-        </Panel>
-      </div>
+        </TabsContent>
+      </Tabs>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-xl">
           <DialogHeader><DialogTitle>Filialga jo'natish</DialogTitle></DialogHeader>
