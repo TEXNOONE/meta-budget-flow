@@ -1,6 +1,6 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { LayoutDashboard, Truck, ShoppingCart, Warehouse, Store, ScanBarcode, Moon, ClipboardCheck, Wallet, CalendarDays, PiggyBank, FileBarChart, UserCog, LogOut, Package, Boxes, Send, Tags } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BRAND } from "@/lib/brand";
@@ -49,6 +49,13 @@ export function AppShell({ title, actions, children, roles }: { title: string; a
   const navigate = useNavigate();
   const qc = useQueryClient();
   const items = NAV.filter((i) => me?.role && (i.roles as readonly Role[]).includes(me.role));
+  useEffect(() => {
+    if (!me?.id) return;
+    const ping = () => { if (document.visibilityState === "visible") void supabase.rpc("touch_presence"); };
+    ping();
+    const t = setInterval(ping, 60_000);
+    return () => clearInterval(t);
+  }, [me?.id]);
   const signOut = async () => {
     await qc.cancelQueries(); qc.clear();
     await supabase.auth.signOut();

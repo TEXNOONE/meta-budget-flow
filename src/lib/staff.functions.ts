@@ -17,7 +17,7 @@ export const listStaff = createServerFn({ method: "GET" })
     await assertOwner(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [{ data: p }, { data: s }] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id,email,full_name,phone,activated,created_at").order("created_at"),
+      supabaseAdmin.from("profiles").select("id,email,full_name,phone,activated,created_at,last_seen_at").order("created_at"),
       supabaseAdmin.from("staff").select("user_id,role,branch_id"),
     ]);
     const { data: owners } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "super_admin");

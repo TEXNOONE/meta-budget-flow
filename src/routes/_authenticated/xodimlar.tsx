@@ -26,7 +26,7 @@ function Page() {
   const createFn = useServerFn(createStaff);
   const updateFn = useServerFn(updateStaff);
   const deleteFn = useServerFn(deleteStaff);
-  const list = useQuery({ queryKey: ["staff-list"], enabled: !!me?.isOwner, queryFn: () => listFn() });
+  const list = useQuery({ queryKey: ["staff-list"], enabled: !!me?.isOwner, refetchInterval: 60_000, queryFn: () => listFn() });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(blank);
   const [edit, setEdit] = useState<Record<string, { phone: string; role: string; branch: string }>>({});
@@ -63,7 +63,7 @@ function Page() {
   return (
     <AppShell title="Xodimlar va rollar" roles={["owner"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Xodim qo'shish</Button>}>
       <p className="mb-4 text-sm text-muted-foreground">Tizimga faqat siz qo'shgan xodimlar kira oladi. Xodim «Birinchi kirish» bo'limida shu email va telefon raqamini kiritib, o'ziga parol o'rnatadi.</p>
-      <Table head={["Xodim", "Telefon", "Lavozim", "Filial", "Holat", ""]} empty={rows.length === 0}>
+      <Table head={["Xodim", "Telefon", "Lavozim", "Filial", "Holat", "Oxirgi kirish", ""]} empty={rows.length === 0}>
         {rows.map((u) => {
           const v = edit[u.id] ?? { phone: u.phone ?? "", role: u.role ?? "", branch: u.branch_id ?? "" };
           const set = (k: keyof typeof v, val: string) => setEdit({ ...edit, [u.id]: { ...v, [k]: val } });
@@ -74,6 +74,7 @@ function Page() {
               <td className="p-3 font-semibold text-primary">Tashkilot egasi</td>
               <td className="p-3 text-xs">Barcha filiallar</td>
               <td className="p-3 text-xs">Faol</td>
+              <td className="p-3 text-xs"><Seen at={u.last_seen_at} /></td>
               <td className="p-3 text-xs text-muted-foreground">Faqat telefon o'zgaradi</td>
             </tr>
           );
@@ -84,6 +85,7 @@ function Page() {
               <td className="p-3"><Pick value={v.role} onChange={(x) => set("role", x)} options={STAFF_ROLES.map((r) => ({ value: r, label: ROLE_LABELS[r] }))} placeholder="Lavozim yo'q" className="w-48" /></td>
               <td className="p-3">{v.role === "seo" ? <span className="text-xs text-muted-foreground">Barcha filiallar va markaziy ombor</span> : <BranchPick value={v.branch} onChange={(x) => set("branch", x)} className="w-44" />}</td>
               <td className="p-3 text-xs"><span className="font-semibold text-emerald-600">Faol</span>{!u.activated && <span className="block text-[11px] text-muted-foreground">«Birinchi kirish»da parol o'rnatadi</span>}</td>
+              <td className="p-3 text-xs"><Seen at={u.last_seen_at} /></td>
               <td className="p-3 whitespace-nowrap">
                 <Button size="sm" variant="ink" disabled={!edit[u.id] || save.isPending} onClick={() => save.mutate(u.id)}>Saqlash</Button>
                 <Button size="icon" variant="ghost" aria-label="O'chirish" onClick={() => confirm(`${u.email} butunlay o'chirilsinmi?`) && del.mutate(u.id)}><Trash2 /></Button>
@@ -106,5 +108,24 @@ function Page() {
         </DialogContent>
       </Dialog>
     </AppShell>
+  );
+}
+
+function ago(ms: number) {
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return `${Math.max(m, 1)} daqiqa oldin`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} soat oldin`;
+  return `${Math.floor(h / 24)} kun oldin`;
+}
+function Seen({ at }: { at?: string | null }) {
+  if (!at) return <span className="text-muted-foreground">Hali kirmagan</span>;
+  const diff = Date.now() - new Date(at).getTime();
+  const online = diff < 2.5 * 60000;
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${online ? "animate-pulse bg-emerald-500" : "bg-destructive"}`} />
+      {online ? <span className="font-semibold text-emerald-600">Onlayn</span> : <span>Chiqib ketgan · {ago(diff)}</span>}
+    </span>
   );
 }

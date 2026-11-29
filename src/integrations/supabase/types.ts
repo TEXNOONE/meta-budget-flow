@@ -707,6 +707,7 @@ export type Database = {
           email: string | null
           full_name: string | null
           id: string
+          last_seen_at: string | null
           phone: string | null
         }
         Insert: {
@@ -716,6 +717,7 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id: string
+          last_seen_at?: string | null
           phone?: string | null
         }
         Update: {
@@ -725,6 +727,7 @@ export type Database = {
           email?: string | null
           full_name?: string | null
           id?: string
+          last_seen_at?: string | null
           phone?: string | null
         }
         Relationships: []
@@ -1447,6 +1450,7 @@ export type Database = {
           name: string
         }[]
       }
+      touch_presence: { Args: never; Returns: undefined }
     }
     Enums: {
       app_role: "super_admin" | "user"

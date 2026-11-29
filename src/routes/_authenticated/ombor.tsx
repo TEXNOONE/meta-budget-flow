@@ -30,6 +30,16 @@ function Page() {
   const stock = useStock(central?.id ?? "");
   const canSend = me?.isMgr || me?.role === "warehouse";
   const transfers = useQuery({ queryKey: ["transfers"], queryFn: async () => (await supabase.from("transfers").select("*, transfer_items(qty, products(name))").order("created_at", { ascending: false }).limit(50)).data ?? [] });
+  const arrivals = useQuery({ queryKey: ["arrivals"], queryFn: async () => (await supabase.from("purchase_items").select("product_id, purchases!inner(date, status)").eq("purchases.status", "posted")).data ?? [] });
+  const lastIn = new Map<string, string>();
+  for (const a of arrivals.data ?? []) { const d = a.purchases?.date; if (d && (!lastIn.get(a.product_id) || d > lastIn.get(a.product_id)!)) lastIn.set(a.product_id, d); }
+  const ageBadge = (pid: string) => {
+    const d = lastIn.get(pid);
+    if (!d) return <span className="text-xs text-muted-foreground">—</span>;
+    const days = Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 864e5));
+    const c = days <= 20 ? "bg-emerald-100 text-emerald-700" : days <= 40 ? "bg-yellow-100 text-yellow-800" : "bg-red-100 text-red-700";
+    return <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${c}`}>{days} kun</span>;
+  };
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState("");
   const [note, setNote] = useState("");
@@ -58,8 +68,8 @@ function Page() {
             <Stat label="Tovar turlari" value={fmtNum(rows.length)} />
             <Stat accent label="Omborda jami tovar" value={fmtNum(rows.reduce((a, s) => a + Number(s.qty), 0))} hint="barcha tovarlar soni" />
           </div>
-          <Table head={["Tovar", "Artikul", "Qolgan soni"]} empty={rows.length === 0}>
-            {rows.map((s) => <tr key={s.product_id} className="border-t"><td className="p-3 font-semibold">{s.products?.name}</td><td className="p-3 text-xs">{s.products?.sku ?? "—"}</td><td className="p-3">{fmtNum(Number(s.qty))} {s.products?.unit}</td></tr>)}
+          <Table head={["Tovar", "Artikul", "Qolgan soni", "Omborda"]} empty={rows.length === 0}>
+            {rows.map((s) => <tr key={s.product_id} className="border-t"><td className="p-3 font-semibold">{s.products?.name}</td><td className="p-3 text-xs">{s.products?.sku ?? "—"}</td><td className="p-3">{fmtNum(Number(s.qty))} {s.products?.unit}</td><td className="p-3">{ageBadge(s.product_id)}</td></tr>)}
           </Table>
         </TabsContent>
         <TabsContent value="history">
