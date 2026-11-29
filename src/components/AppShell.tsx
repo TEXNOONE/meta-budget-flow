@@ -51,7 +51,7 @@ export function AppShell({ title, actions, children, roles }: { title: string; a
   const items = NAV.filter((i) => me?.role && (i.roles as readonly Role[]).includes(me.role));
   useEffect(() => {
     if (!me?.id) return;
-    const ping = () => { if (document.visibilityState === "visible") supabase.rpc("touch_presence").then(() => {}); };
+    const ping = () => { if (document.visibilityState === "visible") void supabase.rpc("touch_presence").then(({ error }) => { if (error) console.warn("presence", error.message); }); };
     ping();
     const t = setInterval(ping, 60_000);
     return () => clearInterval(t);
