@@ -38,7 +38,6 @@ function Page() {
   const emps = useQuery({ queryKey: ["employees"], enabled: !isBranch, queryFn: async () => (await supabase.from("employees").select("id,name").order("is_owner", { ascending: false }).order("name")).data ?? [] });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ employee: "", kind: "out", category: "xarajat", currency: "UZS", amount: "", branch: "", date: new Date().toISOString().slice(0, 10), note: "" });
-  const [newRate, setNewRate] = useState("");
   const save = useMutation({
     mutationFn: async () => {
       const amount = Number(f.amount);
@@ -52,11 +51,6 @@ function Page() {
     onSuccess: () => { qc.invalidateQueries(); setOpen(false); toast.success("Hujjat saqlandi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
-  const setRate = useMutation({
-    mutationFn: async () => { const r = Number(newRate); if (!(r > 0)) throw new Error("Kursni kiriting"); const { error } = await supabase.from("exchange_rates").insert({ rate: r }); if (error) throw error; },
-    onSuccess: () => { setNewRate(""); qc.invalidateQueries({ queryKey: ["rate"] }); toast.success("Kurs yangilandi"); },
-    onError: (e) => toast.error(errMsg(e)),
-  });
   const del = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("cash_docs").delete().eq("id", id); if (error) throw error; },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["cash_docs"] }),
@@ -65,15 +59,15 @@ function Page() {
   const rows = docs.data ?? [];
   const bal = deposit.data ?? { uzs: 0, usd: 0, cash_uzs: 0, card_uzs: 0 };
   const bName = new Map((branches.data ?? []).map((b) => [b.id, b.name]));
-  const canRate = me?.isMgr || me?.role === "accountant";
+  const totIn = rows.filter((d) => d.kind === "in").reduce((x, d) => x + (d.currency === "USD" ? Number(d.amount) * rate : Number(d.amount)), 0);
+  const totOut = rows.filter((d) => d.kind === "out").reduce((x, d) => x + (d.currency === "USD" ? Number(d.amount) * rate : Number(d.amount)), 0);
   return (
     <AppShell title="Pul oqimi" roles={["owner", "seo", "accountant", "branch_manager", "cashier"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Kirim / chiqim</Button>}>
       {!isBranch && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat accent label="Depozit (so'm)" value={fmtUZS(Number(bal.uzs))} hint={`Naqd ${fmtUZS(Number(bal.cash_uzs))} · karta ${fmtUZS(Number(bal.card_uzs))}`} />
-          <Stat label="Depozit ($)" value={fmtUSD(Number(bal.usd))} />
-          <Stat label="Jami depozit $ da" value={fmtUSD(Number(bal.usd) + Number(bal.uzs) / rate)} hint={`Kurs: 1 $ = ${fmtUZS(rate)}`} />
-          {canRate && <Panel title="Dollar kursi"><div className="flex gap-2"><Input type="number" placeholder={String(rate)} value={newRate} onChange={(e) => setNewRate(e.target.value)} /><Button variant="ink" onClick={() => setRate.mutate()}>Saqlash</Button></div></Panel>}
+        <div className="mb-6 grid gap-4 sm:grid-cols-3">
+          <Stat label="Jami kirim" value={fmtUZS(totIn)} hint="Hujjatlar bo'yicha (so'mda)" />
+          <Stat label="Jami chiqim" value={fmtUZS(totOut)} hint="Hujjatlar bo'yicha (so'mda)" />
+          <Stat accent label="Umumiy kassa qoldig'i" value={fmtUZS(Number(bal.uzs) + Number(bal.usd) * rate)} hint={`${fmtUZS(Number(bal.uzs))} + ${fmtUSD(Number(bal.usd))} · naqd ${fmtUZS(Number(bal.cash_uzs))} · karta ${fmtUZS(Number(bal.card_uzs))}`} />
         </div>
       )}
       <Table head={["Sana", "Turi", "Kategoriya", "Summa", "Filial", "Izoh", ""]} empty={rows.length === 0}>

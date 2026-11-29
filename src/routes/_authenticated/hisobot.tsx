@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { AppShell, Stat } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { Panel, Table, useProducts, useRate } from "@/components/erp";
+import { Panel, Table, errMsg, useProducts, useRate } from "@/components/erp";
 import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
 import { NON_EXPENSE, companyResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
 import { Input } from "@/components/ui/input";
@@ -19,6 +21,13 @@ export const Route = createFileRoute("/_authenticated/hisobot")({
 function Page() {
   const rate = useRate().data ?? 12800;
   const [month, setMonth] = useState(thisMonth());
+  const qc = useQueryClient();
+  const [newRate, setNewRate] = useState("");
+  const setRate = useMutation({
+    mutationFn: async () => { const r = Number(newRate); if (!(r > 0)) throw new Error("Kursni kiriting"); const { error } = await supabase.from("exchange_rates").insert({ rate: r }); if (error) throw error; },
+    onSuccess: () => { setNewRate(""); qc.invalidateQueries({ queryKey: ["rate"] }); toast.success("Kurs yangilandi"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
   const products = useProducts();
   const data = useQuery({
     queryKey: ["report-all"],
@@ -131,6 +140,10 @@ function Page() {
         <TabsTrigger value="dep">Depozit ($)</TabsTrigger>
       </TabsList>
       <TabsContent value="fin">
+        <div className="mb-6 grid gap-3 sm:grid-cols-2">
+          <Stat accent label="Umumiy kassa qoldig'i" value={fmtUZS(dep ? Number(dep.uzs) + Number(dep.usd) * rate : 0)} hint={dep ? `${fmtUZS(Number(dep.uzs))} + ${fmtUSD(Number(dep.usd))} · naqd ${fmtUZS(Number(dep.cash_uzs))} · karta ${fmtUZS(Number(dep.card_uzs))}` : undefined} />
+          <Panel title={`Dollar kursi: 1 $ = ${fmtUZS(rate)}`}><div className="flex gap-2"><Input type="number" placeholder={String(rate)} value={newRate} onChange={(e) => setNewRate(e.target.value)} /><Button variant="ink" disabled={setRate.isPending} onClick={() => setRate.mutate()}>Saqlash</Button></div></Panel>
+        </div>
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Sotuv tushumi" value={fmtUZS(mo.revenue)} hint={`${checks} ta chek`} />
         <Stat label="O'rtacha chek" value={fmtUZS(checks ? mo.revenue / checks : 0)} />
