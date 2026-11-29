@@ -81,3 +81,25 @@ export function isEan13(code: string) {
   const s = [...code.slice(0, 12)].reduce((a, d, i) => a + Number(d) * (i % 2 ? 3 : 1), 0);
   return (10 - (s % 10)) % 10 === Number(code[12]);
 }
+
+/**
+ * Deposit worth in USD = warehouse stock cost + branch stock cost + cash (deposit + open branch tills)
+ * − what we owe suppliers (+ what suppliers owe us). Net profit = worth − invested capital.
+ */
+export function depositWorth(p: { warehouseUSD: number; branchesUSD: number; cashUSD: number; supplierBalanceUSD: number; invested: number }) {
+  const worth = p.warehouseUSD + p.branchesUSD + p.cashUSD - p.supplierBalanceUSD;
+  return { worth, net: worth - p.invested };
+}
+
+/** ABC: sorted by value desc; A = first 80% of cumulative value, B = up to 95%, C = rest. */
+export function abcClasses<T extends { value: number }>(items: T[]) {
+  const sorted = [...items].sort((a, b) => b.value - a.value);
+  const total = sorted.reduce((a, x) => a + x.value, 0);
+  let cum = 0;
+  return sorted.map((x) => {
+    const before = total ? cum / total : 0;
+    cum += x.value;
+    const cls: "A" | "B" | "C" = before < 0.8 ? "A" : before < 0.95 ? "B" : "C";
+    return { ...x, cls };
+  });
+}

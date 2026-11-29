@@ -30,3 +30,4 @@
 - New staff (createStaff) automatically get an `employees` row (user_id link) so payroll needs no manual add.
 - Auth invalidation uses `subscribeAuthChanges`: defer work outside auth callbacks and ignore same-user SIGNED_IN events to prevent lock contention/refetch storms; `useMe` uses the protected route's user and identity-scoped cache, while RLS/server auth remain authoritative.
 - Manager day close uses atomic `settle_branch_shifts` with unique shift receipts; receipt-linked cash docs credit central `deposit_balance` but are excluded from sales-plus-doc company flows, preventing double revenue. Invested capital and profit formulas stay separate.
+- Monthly report Depozit tab: worth = stock at USD cost (central + branches) + deposit + unsettled branch tills − supplier balance; net = worth − invested (`depositWorth`, ABC via `abcClasses` in src/lib/erp.ts, tested in src/test/report.test.ts) — keeps the $ result rule in one tested place.

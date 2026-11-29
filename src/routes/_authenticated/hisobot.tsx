@@ -7,6 +7,9 @@ import { Panel, Table, useProducts, useRate } from "@/components/erp";
 import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
 import { NON_EXPENSE, companyResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { depositQuery } from "@/lib/deposit";
+import { abcClasses, depositWorth } from "@/lib/erp";
 
 export const Route = createFileRoute("/_authenticated/hisobot")({
   head: () => ({ meta: [{ title: "Oylik hisobot — MTG" }, { name: "description", content: "Oylik sof foyda, investitsiya va depozit natijasi." }, { property: "og:title", content: "Oylik hisobot — MTG" }, { property: "og:description", content: "Savdo foydasi, sarflar va investitsiyaga nisbatan korxona natijasi." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -20,18 +23,21 @@ function Page() {
   const data = useQuery({
     queryKey: ["report-all"],
     queryFn: async () => {
-      const [s, c, d, t, i, si, b, pu, pr] = await Promise.all([
+      const [s, c, d, t, i, si, b, pu, pr, st, sh, sb] = await Promise.all([
         supabase.from("sales").select("id, total_uzs, created_at, branch_id, payment"),
         supabase.from("sale_costs").select("sale_id, cogs_uzs"),
         supabase.from("cash_docs").select("kind, category, currency, amount, date, receipt_id"),
         supabase.from("timesheets").select("month, days_worked, bonus, deduction, employees(daily_rate, currency)"),
         supabase.from("investments").select("kind, amount_usd"),
         supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs"),
-        supabase.from("branches").select("id, name"),
+        supabase.from("branches").select("id, name, is_central"),
         supabase.from("purchases").select("currency, total, status, date"),
         supabase.from("product_costs").select("product_id, cost_usd"),
+        supabase.from("stock").select("branch_id, product_id, qty"),
+        supabase.from("cash_shifts").select("id, branch_id, status, opening_cash, cash_sales, card_sales, cash_out, closing_cash, branch_receipts!left(id)"),
+        supabase.rpc("supplier_balances"),
       ]);
-      return { sales: s.data ?? [], costs: c.data ?? [], docs: d.data ?? [], ts: t.data ?? [], inv: i.data ?? [], items: si.data ?? [], branches: b.data ?? [], purchases: pu.data ?? [], pcost: pr.data ?? [] };
+      return { sales: s.data ?? [], costs: c.data ?? [], docs: d.data ?? [], ts: t.data ?? [], inv: i.data ?? [], items: si.data ?? [], branches: b.data ?? [], purchases: pu.data ?? [], pcost: pr.data ?? [], stock: st.data ?? [], shifts: sh.data ?? [], sbal: sb.data ?? [] };
     },
   });
   const D = data.data;
@@ -80,9 +86,51 @@ function Page() {
   const checks = mSales.length;
   const margin = mo.revenue > 0 ? ((mo.revenue - mo.cogs) / mo.revenue) * 100 : 0;
 
+  const dep = useQuery(depositQuery).data;
+  const central = (D?.branches ?? []).find((x) => x.is_central)?.id;
+  const stockRows = (D?.stock ?? []).filter((x) => Number(x.qty) > 0).map((x) => ({ ...x, qty: Number(x.qty), value: Number(x.qty) * (pc.get(x.product_id) ?? 0) }));
+  const whRows = stockRows.filter((x) => x.branch_id === central);
+  const brRows = stockRows.filter((x) => x.branch_id !== central);
+  const whUSD = whRows.reduce((a, x) => a + x.value, 0);
+  const brUSD = brRows.reduce((a, x) => a + x.value, 0);
+  const brStock = new Map<string, { qty: number; value: number }>();
+  for (const x of brRows) { const v = brStock.get(x.branch_id) ?? { qty: 0, value: 0 }; v.qty += x.qty; v.value += x.value; brStock.set(x.branch_id, v); }
+  const prodStock = new Map<string, { qty: number; value: number }>();
+  for (const x of stockRows) { const v = prodStock.get(x.product_id) ?? { qty: 0, value: 0 }; v.qty += x.qty; v.value += x.value; prodStock.set(x.product_id, v); }
+  const abc = abcClasses([...byProd].map(([id, v]) => ({ id, value: v.rev, qty: v.qty })));
+  const abcSum = (c: string) => abc.filter((x) => x.cls === c);
+  const till = (D?.shifts ?? []).filter((x) => !(x.branch_receipts as unknown[] | null)?.length).reduce((a, x) => a + (x.status === "open" ? Number(x.opening_cash) + Number(x.cash_sales) + Number(x.card_sales) - Number(x.cash_out) : Number(x.closing_cash ?? 0) + Number(x.card_sales)), 0);
+  const depUSD = dep ? Number(dep.usd) + Number(dep.uzs) / rate : 0;
+  const cashUSD = depUSD + till / rate;
+  const supBal = (D?.sbal ?? []).reduce((a, x) => a + toUSD(Number(x.balance), x.currency, rate), 0);
+  const dw = depositWorth({ warehouseUSD: whUSD, branchesUSD: brUSD, cashUSD, supplierBalanceUSD: supBal, invested });
+  const grossAllUSD = (all.revenue - all.cogs) / rate;
+  const prevMonth = (() => { const [y = 2026, m = 1] = month.split("-").map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 7); })();
+  const branchMonth = (m: string, id: string) => (D?.sales ?? []).filter((x) => x.branch_id === id && x.created_at.slice(0, 7) === m).reduce((a, x) => a + Number(x.total_uzs), 0);
+  const months = [...Array(6)].map((_, k) => { const [y = 2026, m = 1] = month.split("-").map(Number); return new Date(Date.UTC(y, m - 1 - (5 - k), 1)).toISOString().slice(0, 7); });
+  const flow = months.map((m) => {
+    const sal = (D?.sales ?? []).filter((x) => x.created_at.slice(0, 7) === m).reduce((a, x) => a + Number(x.total_uzs), 0);
+    const docs = (D?.docs ?? []).filter((x) => x.date.slice(0, 7) === m && !x.receipt_id);
+    const din = docs.filter((x) => x.kind === "in").reduce((a, x) => a + toUZS(Number(x.amount), x.currency, rate), 0);
+    const dout = docs.filter((x) => x.kind === "out").reduce((a, x) => a + toUZS(Number(x.amount), x.currency, rate), 0);
+    return { m, cin: sal + din, cout: dout, net: sal + din - dout };
+  });
+  const maxFlow = Math.max(1, ...flow.map((x) => Math.max(x.cin, x.cout)));
+  const pct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : a ? 100 : 0);
+  const trend = (a: number, b: number) => { const v = pct(a, b); return <span className={v > 0 ? "text-emerald-600" : v < 0 ? "text-destructive" : "text-muted-foreground"}>{v > 0 ? "▲" : v < 0 ? "▼" : "•"} {Math.abs(v).toFixed(1)}%</span>; };
+  const usdRow = (l: string, v: number, minus?: boolean) => <div className="flex justify-between border-b py-2 text-sm"><span>{l}</span><span className="font-semibold">{minus ? "−" : ""}{fmtUSD(Math.abs(v))}</span></div>;
+
   const row = (l: string, v: number, minus?: boolean) => <div className="flex justify-between border-b py-2 text-sm"><span>{l}</span><span className="font-semibold">{minus && v > 0 ? "−" : ""}{fmtUZS(v)}</span></div>;
   return (
     <AppShell title="Oylik hisobot" roles={["owner", "seo"]} actions={<Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" />}>
+      <Tabs defaultValue="fin">
+      <TabsList className="mb-6 flex-wrap h-auto">
+        <TabsTrigger value="fin">Moliyaviy hisobot</TabsTrigger>
+        <TabsTrigger value="stock">Ombor va ABC</TabsTrigger>
+        <TabsTrigger value="sales">Filiallar va pul oqimi</TabsTrigger>
+        <TabsTrigger value="dep">Depozit ($)</TabsTrigger>
+      </TabsList>
+      <TabsContent value="fin">
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Sotuv tushumi" value={fmtUZS(mo.revenue)} hint={`${checks} ta chek`} />
         <Stat label="O'rtacha chek" value={fmtUZS(checks ? mo.revenue / checks : 0)} />
@@ -154,6 +202,82 @@ function Page() {
           <div className="mt-3 flex justify-between font-display text-xl font-bold"><span>Oy bo'yicha sof oqim</span><span>{fmtUZS(cashIn - cashOut + mSales.reduce((a, x) => a + Number(x.total_uzs), 0))}</span></div>
         </Panel>
       </div>
+      </TabsContent>
+      <TabsContent value="stock">
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label="Markaziy ombor tannarxi" value={fmtUSD(whUSD)} hint={`${fmtNum(whRows.reduce((a, x) => a + x.qty, 0))} dona`} />
+          <Stat label="Filiallardagi tovar tannarxi" value={fmtUSD(brUSD)} hint={`${fmtNum(brRows.reduce((a, x) => a + x.qty, 0))} dona`} />
+          <Stat label="Jami tovar tannarxi" value={fmtUSD(whUSD + brUSD)} />
+          <Stat label="Tovar turlari" value={fmtNum(prodStock.size)} />
+        </div>
+        <div className="grid gap-6 xl:grid-cols-2">
+          <Panel title="Tovarlar qoldig'i (tannarxda)">
+            <Table head={["Tovar", "Soni", "Tannarx"]} empty={prodStock.size === 0}>
+              {[...prodStock].sort((a, b) => b[1].value - a[1].value).map(([id, v]) => (
+                <tr key={id} className="border-t"><td className="p-3 font-semibold">{pName.get(id) ?? "—"}</td><td className="p-3">{fmtNum(v.qty)}</td><td className="p-3">{fmtUSD(v.value)}</td></tr>
+              ))}
+            </Table>
+          </Panel>
+          <Panel title={`ABC tahlil — ${month} (sotuv tushumi bo'yicha)`}>
+            <div className="mb-4 grid grid-cols-3 gap-2 text-center text-xs">
+              {(["A", "B", "C"] as const).map((c) => <div key={c} className="rounded-xl bg-muted p-3"><p className="font-display text-xl font-bold">{c}</p><p>{abcSum(c).length} ta tovar</p><p className="font-semibold">{fmtUZS(abcSum(c).reduce((a, x) => a + x.value, 0))}</p></div>)}
+            </div>
+            <p className="mb-3 text-xs text-muted-foreground">A — tushumning 80%i, B — keyingi 15%, C — qolgan 5%.</p>
+            <Table head={["Tovar", "Guruh", "Sotildi", "Tushum", "Qoldiq"]} empty={abc.length === 0}>
+              {abc.map((x) => (
+                <tr key={x.id} className="border-t"><td className="p-3 font-semibold">{pName.get(x.id) ?? "—"}</td><td className="p-3 font-bold">{x.cls}</td><td className="p-3">{fmtNum(x.qty)}</td><td className="p-3">{fmtUZS(x.value)}</td><td className="p-3">{fmtNum(prodStock.get(x.id)?.qty ?? 0)}</td></tr>
+              ))}
+            </Table>
+          </Panel>
+        </div>
+      </TabsContent>
+      <TabsContent value="sales">
+        <div className="grid gap-6 xl:grid-cols-2">
+          <Panel title={`Filiallar: ${month} va ${prevMonth}`}>
+            <Table head={["Filial", "Shu oy", "O'tgan oy", "O'zgarish", "Tovar (tannarx)"]} empty={(D?.branches ?? []).length === 0}>
+              {(D?.branches ?? []).filter((b) => !b.is_central).map((b) => { const a = branchMonth(month, b.id), p = branchMonth(prevMonth, b.id); return (
+                <tr key={b.id} className="border-t"><td className="p-3 font-semibold">{b.name}</td><td className="p-3">{fmtUZS(a)}</td><td className="p-3">{fmtUZS(p)}</td><td className="p-3 font-semibold">{trend(a, p)}</td><td className="p-3">{fmtUSD(brStock.get(b.id)?.value ?? 0)}</td></tr>
+              ); })}
+            </Table>
+            <div className="mt-4 flex justify-between text-sm font-semibold"><span>Jami savdo o'zgarishi</span>{trend(mo.revenue, (D?.sales ?? []).filter((x) => x.created_at.slice(0, 7) === prevMonth).reduce((a, x) => a + Number(x.total_uzs), 0))}</div>
+          </Panel>
+          <Panel title="Pul oqimi (cash flow) — oxirgi 6 oy">
+            {flow.map((f) => (
+              <div key={f.m} className="border-b py-2 text-sm">
+                <div className="flex justify-between"><span className="font-semibold">{f.m}</span><span className={f.net < 0 ? "text-destructive font-semibold" : "font-semibold"}>{fmtUZS(f.net)}</span></div>
+                <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-emerald-500" style={{ width: `${(f.cin / maxFlow) * 100}%` }} /></div>
+                <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${(f.cout / maxFlow) * 100}%` }} /></div>
+                <p className="mt-1 text-xs text-muted-foreground">Kirim (cash in) {fmtUZS(f.cin)} · Chiqim (cash out) {fmtUZS(f.cout)}</p>
+              </div>
+            ))}
+          </Panel>
+        </div>
+      </TabsContent>
+      <TabsContent value="dep">
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label="Depozit (kiritilgan)" value={fmtUSD(invested)} />
+          <Stat label="Depozitdan ishlatilgan" value={fmtUSD(spent)} hint={`Qoldiq: ${fmtUSD(invested - spent)}`} />
+          <Stat label="Jami yalpi foyda" value={fmtUSD(grossAllUSD)} hint="Sotuv − tannarx, barcha oylar" />
+          <Stat label="Jami qiymat" value={fmtUSD(dw.worth)} />
+        </div>
+        <div className="grid gap-6 xl:grid-cols-2">
+          <Panel title="Depozit tarkibi ($)">
+            {usdRow("Markaziy ombordagi tovar tannarxi", whUSD)}
+            {usdRow("Filiallardagi tovar tannarxi", brUSD)}
+            {usdRow("Depozit kassa balansi", depUSD)}
+            {usdRow("Filial kassalaridagi pul (topshirilmagan)", till / rate)}
+            {supBal >= 0 ? usdRow("Ta'minotchilarga qarzimiz", supBal, supBal > 0) : usdRow("Ta'minotchilar bizga qarzdor", -supBal)}
+            <div className="mt-3 flex justify-between font-display text-xl font-bold"><span>Jami qiymat</span><span>{fmtUSD(dw.worth)}</span></div>
+            {usdRow("Kiritilgan depozit", invested, true)}
+          </Panel>
+          <div className={`rounded-2xl p-6 ${dw.net >= 0 ? "bg-ink text-ink-foreground" : "border border-destructive bg-card"}`}>
+            <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Depozitdan ortib qolgan jami sof foyda</p>
+            <p className={`mt-2 font-display text-4xl font-bold ${dw.net < 0 ? "text-destructive" : ""}`}>{fmtUSD(dw.net)}</p>
+            <p className="mt-2 text-sm opacity-70">Tovarlar tannarxi + kassalar − ta'minotchi qarzi − kiritilgan depozit. Kurs {fmtUZS(rate)}.</p>
+          </div>
+        </div>
+      </TabsContent>
+      </Tabs>
     </AppShell>
   );
 }
