@@ -35,7 +35,7 @@ export function Row({ k, label, items, head }: { k: string; label: string; head?
   const del = useMutation({ mutationFn: (id: string) => delFn({ data: { id } }), onSuccess: () => done("Kanal o'chirildi"), onError: (e) => toast.error(errMsg(e)) });
   const test = useMutation({ mutationFn: (id: string) => testFn({ data: { id } }), onSuccess: () => toast.success("Kanalga yuborildi"), onError: (e) => toast.error(errMsg(e)) });
   return (
-    <details className="group mt-3 rounded-xl border bg-card">
+    <details open className="group mt-3 rounded-xl border bg-card">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3">
         <span className="min-w-0 truncate font-semibold">{label}</span>
         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"><span className={`rounded-full px-2 py-0.5 font-semibold ${items.length ? "bg-primary-soft text-primary" : "bg-muted"}`}>{items.length} ta kanal</span><span className="transition-transform group-open:rotate-180">▾</span></span>
