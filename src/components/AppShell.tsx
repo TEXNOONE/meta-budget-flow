@@ -19,10 +19,10 @@ export const NAV = [
   { to: "/kun-yakuni", label: "Kun yakuni", icon: Moon, roles: ["owner", "seo", "cashier", "branch_manager"] },
   { to: "/inventarizatsiya", label: "Inventarizatsiya", icon: ClipboardCheck, roles: ["owner", "seo", "warehouse", "branch_manager"] },
   { to: "/pul-oqimi", label: "Pul oqimi", icon: Wallet, roles: ["owner", "seo", "accountant", "branch_manager", "cashier"] },
-  { to: "/tabel", label: "Ish haqi tabeli", icon: CalendarDays, roles: ["owner", "seo", "accountant"] },
+  { to: "/tabel", label: "Ish haqi tabeli", icon: CalendarDays, roles: ["seo", "accountant"] },
   { to: "/investitsiya", label: "Investitsiya", icon: PiggyBank, roles: ["owner", "seo"] },
   { to: "/hisobot", label: "Oylik hisobot", icon: FileBarChart, roles: ["owner", "seo"] },
-  { to: "/xodimlar", label: "Xodimlar va rollar", icon: UserCog, roles: ["owner"] },
+  { to: "/xodimlar", label: "Xodimlar va ish haqi", icon: UserCog, roles: ["owner"] },
   { to: "/telegram", label: "Telegram sozlamalari", icon: Send, roles: ["owner"] },
 ] as const satisfies readonly { to: string; label: string; icon: unknown; roles: readonly Role[] }[];
 
@@ -51,7 +51,7 @@ export function AppShell({ title, actions, children, roles }: { title: string; a
   const items = NAV.filter((i) => me?.role && (i.roles as readonly Role[]).includes(me.role));
   useEffect(() => {
     if (!me?.id) return;
-    const ping = () => { if (document.visibilityState === "visible") void supabase.rpc("touch_presence"); };
+    const ping = () => { if (document.visibilityState === "visible") supabase.rpc("touch_presence").then(() => {}); };
     ping();
     const t = setInterval(ping, 60_000);
     return () => clearInterval(t);

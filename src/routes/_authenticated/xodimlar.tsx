@@ -5,6 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, useMe } from "@/components/AppShell";
+import { PayrollSheet } from "@/components/PayrollSheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BranchPick, Pick, Table, errMsg } from "@/components/erp";
 import { ROLE_LABELS, STAFF_ROLES, type StaffRole } from "@/lib/erp";
 import { createStaff, deleteStaff, listStaff, updatePhone, updateStaff } from "@/lib/staff.functions";
@@ -62,6 +64,10 @@ function Page() {
   const rows = [...(list.data ?? [])].sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
   return (
     <AppShell title="Xodimlar va rollar" roles={["owner"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Xodim qo'shish</Button>}>
+      <Tabs defaultValue="staff">
+      <TabsList className="mb-4"><TabsTrigger value="staff">Xodimlar va rollar</TabsTrigger><TabsTrigger value="pay">Ish haqi tabeli</TabsTrigger></TabsList>
+      <TabsContent value="pay"><PayrollSheet embedded /></TabsContent>
+      <TabsContent value="staff">
       <p className="mb-4 text-sm text-muted-foreground">Tizimga faqat siz qo'shgan xodimlar kira oladi. Xodim «Birinchi kirish» bo'limida shu email va telefon raqamini kiritib, o'ziga parol o'rnatadi.</p>
       <Table head={["Xodim", "Telefon", "Lavozim", "Filial", "Holat", "Oxirgi kirish", ""]} empty={rows.length === 0}>
         {rows.map((u) => {
@@ -94,6 +100,8 @@ function Page() {
           );
         })}
       </Table>
+      </TabsContent>
+      </Tabs>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Yangi xodim</DialogTitle></DialogHeader>
