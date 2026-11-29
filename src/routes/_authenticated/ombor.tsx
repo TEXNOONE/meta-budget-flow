@@ -1,3 +1,4 @@
+import { TelegramSections, PAGE_REPORTS } from "@/components/TelegramChannels";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -95,6 +96,7 @@ function Page() {
           <DialogFooter><Button variant="hero" disabled={send.isPending} onClick={() => send.mutate()}>Jo'natish</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <div className="mt-6"><TelegramSections reports={PAGE_REPORTS.stock} /></div>
     </AppShell>
   );
 }

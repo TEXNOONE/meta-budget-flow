@@ -1,3 +1,4 @@
+import { BranchTelegram } from "@/components/TelegramChannels";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -63,6 +64,7 @@ function Page() {
           <span className="text-xs text-muted-foreground">Telegram kanalidagi tovar e'lonlarida ko'rsatiladi.</span>
         </div>
       )}
+      {cur && !cur.is_central && <div className="mb-4"><BranchTelegram branchId={cur.id} name={cur.name} /></div>}
       <Table head={["Tovar", "Soni", "Sotuv narxi"]} empty={rows.length === 0}>
         {rows.map((s) => <tr key={s.product_id} className="border-t"><td className="p-3 font-semibold">{s.products?.name}</td><td className="p-3">{fmtNum(Number(s.qty))} {s.products?.unit}</td><td className="p-3">{fmtUZS(Number(s.products?.sale_price_uzs ?? 0))}</td></tr>)}
       </Table>

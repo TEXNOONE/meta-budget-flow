@@ -1,3 +1,4 @@
+import { TelegramSections, PAGE_REPORTS } from "@/components/TelegramChannels";
 import type React from "react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -106,6 +107,7 @@ export function PayrollSheet({ embedded }: { embedded?: boolean }) {
           <DialogFooter><Button variant="hero" disabled={addEmp.isPending} onClick={() => addEmp.mutate()}>Saqlash</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <div className="mt-6"><TelegramSections reports={PAGE_REPORTS.payroll} /></div>
     </Shell>
   );
 }

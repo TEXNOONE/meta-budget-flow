@@ -1,3 +1,4 @@
+import { TelegramSections, PAGE_REPORTS } from "@/components/TelegramChannels";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { AppShell, useMe } from "@/components/AppShell";
@@ -39,6 +40,7 @@ function Page() {
   const { data } = useSuspenseQuery(dayEndQuery(user.id));
   return <AppShell title="Kun yakuni" roles={["owner", "seo", "cashier", "branch_manager"]}>
     {data.manager ? <DaySettlement data={data} /> : <BranchDayEnd data={data} />}
+    <div className="mt-6"><TelegramSections reports={PAGE_REPORTS.dayEnd} /></div>
   </AppShell>;
 }
 
