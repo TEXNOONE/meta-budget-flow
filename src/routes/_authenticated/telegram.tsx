@@ -25,8 +25,13 @@ function Row({ k, label, items, head }: { k: string; label: string; head?: React
   const del = useMutation({ mutationFn: (id: string) => delFn({ data: { id } }), onSuccess: () => done("Kanal o'chirildi"), onError: (e) => toast.error(errMsg(e)) });
   const test = useMutation({ mutationFn: (id: string) => testFn({ data: { id } }), onSuccess: () => toast.success("Kanalga yuborildi"), onError: (e) => toast.error(errMsg(e)) });
   return (
-    <div className="grid gap-2 border-t py-3">
-      {head ?? <p className="font-semibold">{label}</p>}
+    <details className="group mt-3 rounded-xl border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3">
+        <span className="min-w-0 truncate font-semibold">{label}</span>
+        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"><span className={`rounded-full px-2 py-0.5 font-semibold ${items.length ? "bg-primary-soft text-primary" : "bg-muted"}`}>{items.length} ta kanal</span><span className="transition-transform group-open:rotate-180">▾</span></span>
+      </summary>
+      <div className="grid gap-2 border-t px-4 py-3">
+      {head}
       {items.map((c) => (
         <div key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg bg-muted/50 px-3 py-1.5">
           <span className="min-w-0 truncate font-mono text-sm">{c.chat_id}</span>
@@ -40,7 +45,8 @@ function Row({ k, label, items, head }: { k: string; label: string; head?: React
         <Input value={v} placeholder="-1001234567890, -100…_mavzu yoki @kanal" onChange={(e) => setV(e.target.value)} />
         <Button size="sm" variant="ink" disabled={!v.trim() || add.isPending} onClick={() => add.mutate()}><Plus /> Qo'shish</Button>
       </div>
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -107,13 +113,13 @@ function Page() {
           </div>
         </Panel>
         <Panel title="Bo'limlar bo'yicha kanallar" actions={!adding && <Button size="sm" variant="hero" onClick={() => setAdding(true)}><Plus /> Yangi bo'lim</Button>}>
-          <p className="text-sm text-muted-foreground">Botni kanal yoki guruhga admin qilib qo'shing, so'ng kanal ID sini kiriting. Har bir bo'limga bir nechta kanal qo'shish yoki o'chirish mumkin. "Sinash" shu bo'limning hozirgi hisobotini kanalga yuboradi.</p>
+          <p className="text-sm text-muted-foreground">Botni kanal yoki guruhga admin qilib qo'shing, so'ng kanal ID sini kiriting. Har bir bo'limga bir nechta kanal qo'shish yoki o'chirish mumkin. Bo'lim ustiga bosib, uning ichida kanallarni qo'shing, sinang yoki o'chiring.</p>
           {adding && d && <div className="border-t py-3"><SectionForm reports={d.reports} onDone={() => setAdding(false)} /></div>}
           {d?.sections.map((s) => <Row key={s.key} k={s.key} label={s.label} head={<SectionHead sec={s} reports={d.reports} />} items={d.channels[s.key] ?? []} />)}
           {d?.sections.length === 0 && <p className="py-3 text-sm">Bo'lim yo'q. "Yangi bo'lim" tugmasi bilan qo'shing.</p>}
         </Panel>
         <Panel title="Filiallar kanallari">
-          <p className="text-sm text-muted-foreground">Har bir filialning kun yakuni hisoboti shu kanalga boradi. Yangi filial qo'shilsa, shu yerda avtomatik chiqadi.</p>
+          <p className="text-sm text-muted-foreground">Har bir filial kanaliga kundalik tovar e'loni boradi. Filial ustiga bosib kanallarini oching. Yangi filial qo'shilsa, shu yerda avtomatik chiqadi.</p>
           {d?.branches.length === 0 && <p className="py-3 text-sm">Hali filial yo'q.</p>}
           {d?.branches.map((b) => <Row key={b.key} k={b.key} label={b.label} items={d.channels[b.key] ?? []} />)}
         </Panel>
