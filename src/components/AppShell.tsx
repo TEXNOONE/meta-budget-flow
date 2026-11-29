@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { LayoutDashboard, Truck, ShoppingCart, Warehouse, Store, ScanBarcode, Moon, ClipboardCheck, Wallet, CalendarDays, PiggyBank, FileBarChart, UserCog, LogOut, Package, Boxes, Send, Tags } from "lucide-react";
@@ -29,18 +29,17 @@ export const NAV = [
 export type Me = { id: string; email: string | undefined; role: Role | null; branchId: string | null; isOwner: boolean; isMgr: boolean };
 
 export function useMe() {
+  const { user } = getRouteApi("/_authenticated").useRouteContext();
   return useQuery({
-    queryKey: ["me"], staleTime: 5 * 60_000,
+    queryKey: ["me", user.id], staleTime: 5 * 60_000,
     queryFn: async (): Promise<Me> => {
-      const { data } = await supabase.auth.getUser();
-      const u = data.user!;
       const [{ data: roles }, { data: st }] = await Promise.all([
-        supabase.from("user_roles").select("role").eq("user_id", u.id),
-        supabase.from("staff").select("role, branch_id").eq("user_id", u.id).maybeSingle(),
+        supabase.from("user_roles").select("role").eq("user_id", user.id),
+        supabase.from("staff").select("role, branch_id").eq("user_id", user.id).maybeSingle(),
       ]);
       const isOwner = (roles ?? []).some((r) => r.role === "super_admin");
       const role: Role | null = isOwner ? "owner" : (st?.role ?? null);
-      return { id: u.id, email: u.email, role, branchId: st?.branch_id ?? null, isOwner, isMgr: role === "owner" || role === "seo" };
+      return { id: user.id, email: user.email, role, branchId: st?.branch_id ?? null, isOwner, isMgr: role === "owner" || role === "seo" };
     },
   });
 }

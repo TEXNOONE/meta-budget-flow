@@ -28,3 +28,4 @@
 - Document PDFs: `getDocPdf` reuses `buildEvent`+`buildPdf` so printed/downloaded PDFs match the Telegram ones; purchases mgr-only, others creator or mgr.
 - POS returns are negative `sales` rows (`return_of` = original sale, negative price_uzs/cogs) via `return_sale()` in the current open shift — so revenue, cash and profit reports net out returns automatically.
 - New staff (createStaff) automatically get an `employees` row (user_id link) so payroll needs no manual add.
+- Auth invalidation uses `subscribeAuthChanges`: defer work outside auth callbacks and ignore same-user SIGNED_IN events to prevent lock contention/refetch storms; `useMe` uses the protected route's user and identity-scoped cache, while RLS/server auth remain authoritative.
