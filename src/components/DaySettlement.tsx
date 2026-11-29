@@ -15,7 +15,13 @@ import { getDayEnd, settleDay } from "@/lib/day-end.functions";
 import { DocPdf } from "@/components/DocPdf";
 
 type Data = Awaited<ReturnType<typeof getDayEnd>>;
-type Draft = { cash: string; card: string; selected: boolean };
+type Draft = { cash: string; card: string; selected: boolean; saved?: boolean };
+// A blank field counts as 0 once the other one is filled.
+const amounts = (d: Draft) => {
+  if (!d.cash.trim() && !d.card.trim()) return null;
+  const cash = d.cash.trim() ? receiptAmount(d.cash) : 0, card = d.card.trim() ? receiptAmount(d.card) : 0;
+  return cash === null || card === null ? null : { cash, card };
+};
 
 export function DaySettlement({ data }: { data: Data }) {
   const qc = useQueryClient();
@@ -34,18 +40,18 @@ export function DaySettlement({ data }: { data: Data }) {
     const d = draft(s.id);
     sum.expectedCash += Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
     sum.expectedCard += Number(s.card_sales);
-    sum.cash += receiptAmount(d.cash) ?? 0;
-    sum.card += receiptAmount(d.card) ?? 0;
+    sum.cash += amounts(d)?.cash ?? 0;
+    sum.card += amounts(d)?.card ?? 0;
     return sum;
   }, { expectedCash: 0, expectedCard: 0, cash: 0, card: 0 });
-  const ready = selected.length > 0 && selected.every((s) => receiptAmount(draft(s.id).cash) !== null && receiptAmount(draft(s.id).card) !== null);
+  const ready = selected.length > 0 && selected.every((s) => draft(s.id).saved && amounts(draft(s.id)) !== null);
   const difference = receiptDifference(totals.expectedCash, totals.expectedCard, totals.cash, totals.card);
   const settle = useMutation({
     mutationFn: () => {
       const items = selected.map((s) => {
-        const d = draft(s.id), cash = receiptAmount(d.cash), card = receiptAmount(d.card);
-        if (cash === null || card === null) throw new Error("Haqiqiy naqd va karta summalarini kiriting");
-        return { shift_id: s.id, actual_cash: cash, actual_card: card };
+        const a = amounts(draft(s.id));
+        if (!a) throw new Error("Haqiqiy naqd va karta summalarini kiriting");
+        return { shift_id: s.id, actual_cash: a.cash, actual_card: a.card };
       });
       return post({ data: { date, items } });
     },
@@ -63,14 +69,14 @@ export function DaySettlement({ data }: { data: Data }) {
       <Input aria-label="Umumiy kun yakuni sanasi" type="date" max={tashkentDate()} value={date} onChange={(e) => setDate(e.target.value)} className="w-44" />
       <div className="flex items-center gap-2">
         <Button aria-label="Hisobotlarni yangilash" title="Yangilash" size="icon" variant="outline" onClick={() => qc.invalidateQueries({ queryKey: ["day-end"] })}><RefreshCw /></Button>
-        <Button variant="hero" disabled={!ready || settle.isPending} onClick={() => setConfirmOpen(true)}><CheckCheck /> Umumiy kunni yopish</Button>
+        <Button variant="hero" disabled={settle.isPending} onClick={() => ready ? setConfirmOpen(true) : toast.error("Avval tanlangan har bir filial uchun haqiqiy summani kiritib, «Saqlash»ni bosing")}><CheckCheck /> Umumiy kunni yopish</Button>
       </div>
     </div>
     <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Stat label="Kutilgan jami" value={fmtUZS(totals.expectedCash + totals.expectedCard)} hint={`${selected.length} ta filial hisoboti`} />
       <Stat label="Qabul qilingan naqd" value={fmtUZS(totals.cash)} />
       <Stat label="Qabul qilingan karta" value={fmtUZS(totals.card)} />
-      <Stat accent label="Farq" value={ready ? fmtUZS(difference) : "—"} />
+      <Stat accent label="Farq" value={selected.some((s) => amounts(draft(s.id))) ? fmtUZS(difference) : "—"} />
     </div>
     <h2 className="mb-3 font-display text-lg font-bold">Filiallardan pul qabul qilish</h2>
     <Table head={["", "Filial / sana", "Kutilgan naqd / karta", "Haqiqiy naqd / karta", "Farq"]} empty={branches.length === 0}>
@@ -78,15 +84,15 @@ export function DaySettlement({ data }: { data: Data }) {
         const rows = shifts.filter((s) => s.branch_id === b.id);
         if (!rows.length) return [<tr key={b.id} className="border-t"><td className="p-3" /><td className="p-3 font-semibold">{b.name}</td><td className="p-3 text-muted-foreground" colSpan={3}>Qabul qilinmagan yopiq smena yo'q</td></tr>];
         return rows.map((s) => {
-          const d = draft(s.id), cash = receiptAmount(d.cash), card = receiptAmount(d.card);
+          const d = draft(s.id), a = amounts(d);
           const expected = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
-          const diff = cash === null || card === null ? null : receiptDifference(expected, Number(s.card_sales), cash, card);
+          const diff = a === null ? null : receiptDifference(expected, Number(s.card_sales), a.cash, a.card);
           const name = `${b.name} ${s.id.slice(0, 8)}`;
           return <tr key={s.id} className={`border-t ${d.selected ? "" : "opacity-60"}`}>
             <td className="p-3"><Checkbox aria-label={`Qabul qilish ${name}`} checked={d.selected} onCheckedChange={(checked) => change(s.id, { selected: checked === true })} /></td>
             <td className="p-3"><p className="font-semibold">{b.name}</p><p className="text-xs text-muted-foreground">{new Date(s.closed_at ?? s.opened_at).toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent" })}</p><div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><span>{s.sales_count} ta chek</span><DocPdf kind="shift" id={s.id} /></div></td>
             <td className="p-3"><p>{fmtUZS(expected)}</p><p className="mt-2 text-muted-foreground">{fmtUZS(Number(s.card_sales))}</p></td>
-            <td className="p-3"><div className="w-32 space-y-2"><Input aria-label={`Haqiqiy naqd ${name}`} type="number" min={0} step="0.01" disabled={!d.selected} placeholder="Naqd" value={d.cash} onChange={(e) => change(s.id, { cash: e.target.value })} /><Input aria-label={`Haqiqiy karta ${name}`} type="number" min={0} step="0.01" disabled={!d.selected} placeholder="Karta" value={d.card} onChange={(e) => change(s.id, { card: e.target.value })} /></div></td>
+            <td className="p-3"><div className="w-32 space-y-2"><Input aria-label={`Haqiqiy naqd ${name}`} type="number" min={0} step="0.01" disabled={!d.selected} placeholder="Naqd" value={d.cash} onChange={(e) => change(s.id, { cash: e.target.value, saved: false })} /><Input aria-label={`Haqiqiy karta ${name}`} type="number" min={0} step="0.01" disabled={!d.selected} placeholder="Karta" value={d.card} onChange={(e) => change(s.id, { card: e.target.value, saved: false })} /><Button size="sm" className="w-full" variant={d.saved ? "outline" : "hero"} disabled={!d.selected || a === null || d.saved} onClick={() => change(s.id, { saved: true })}>{d.saved ? "Saqlandi ✓" : "Saqlash"}</Button></div></td>
             <td className={`p-3 font-semibold ${diff !== null && diff < 0 ? "text-destructive" : "text-foreground"}`}>{diff === null ? "—" : `${diff > 0 ? "+" : ""}${fmtUZS(diff)}`}</td>
           </tr>;
         });
