@@ -179,7 +179,7 @@ export async function dailyReportPdf(date: string) {
   const [names, { data: sales }, { data: docs }, { data: purch }, { data: shifts }, { data: rateRow }] = await Promise.all([
     branchNames(),
     supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", start).lt("created_at", end),
-    supabaseAdmin.from("cash_docs").select("kind,category,currency,amount,branch_id,note,employees(name)").eq("date", date),
+    supabaseAdmin.from("cash_docs").select("kind,category,currency,amount,branch_id,note,receipt_id,employees(name)").eq("date", date),
     supabaseAdmin.from("purchases").select("total,currency,supplier_id").eq("date", date),
     supabaseAdmin.from("cash_shifts").select("*").gte("closed_at", start).lt("closed_at", end),
     supabaseAdmin.from("exchange_rates").select("rate").order("date", { ascending: false }).limit(1).maybeSingle(),
@@ -195,7 +195,7 @@ export async function dailyReportPdf(date: string) {
   const cogs = (costs ?? []).reduce((a, c) => a + Number(c.cogs_uzs), 0);
   const top = new Map<string, { q: number; s: number; u: string }>();
   for (const i of items ?? []) { const k = i.products?.name ?? "-"; const v = top.get(k) ?? { q: 0, s: 0, u: i.products?.unit ?? "" }; v.q += Number(i.qty); v.s += Number(i.qty) * Number(i.price_uzs); top.set(k, v); }
-  const out = (docs ?? []).filter((d) => d.kind === "out"), inn = (docs ?? []).filter((d) => d.kind === "in");
+  const out = (docs ?? []).filter((d) => d.kind === "out" && !d.receipt_id), inn = (docs ?? []).filter((d) => d.kind === "in" && !d.receipt_id);
   const outSum = out.reduce((a, d) => a + uzs(Number(d.amount), d.currency), 0);
   const lines: Line[] = [
     { h: "Umumiy" }, `Savdo: ${so(total)} (${sales?.length ?? 0} ta chek)`, ...(sales?.length ? [`O'rtacha chek: ${so(total / sales.length)}`] : []),
@@ -205,6 +205,7 @@ export async function dailyReportPdf(date: string) {
     { h: "Kassa yakunlari" }, ...(shifts ?? []).map((s) => { const exp = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out), d = Number(s.closing_cash ?? 0) - exp; return `${names.get(s.branch_id)}: qoldiq ${so(Number(s.closing_cash ?? 0))}, kutilgan ${so(exp)}${Math.abs(d) >= 1 ? `, ${d > 0 ? "ortiqcha" : "kamomad"} ${so(Math.abs(d))}` : ""}`; }), ...(shifts?.length ? [] : ["Yopilgan smena yo'q."]),
     { h: "Chiqimlar" }, ...out.map((d) => `${d.category}${d.employees?.name ? ` (${d.employees.name})` : ""}${d.branch_id ? ` - ${names.get(d.branch_id)}` : ""}: ${money(Number(d.amount), d.currency)}${d.note ? ` - ${d.note}` : ""}`), ...(out.length ? [] : ["Chiqim yo'q."]),
     { h: "Kirimlar" }, ...inn.map((d) => `${d.category}: ${money(Number(d.amount), d.currency)}${d.note ? ` - ${d.note}` : ""}`), ...(inn.length ? [] : ["Kirim yo'q."]),
+    { h: "Filiallardan depozitga qabul" }, ...(docs ?? []).filter((d) => d.receipt_id).map((d) => `${d.note ?? "Filialdan qabul"}: ${money(Number(d.amount), d.currency)}`),
     { h: "Xaridlar" }, `${purch?.length ?? 0} ta hujjat, jami ${so((purch ?? []).reduce((a, p) => a + uzs(Number(p.total), p.currency), 0))}`,
   ];
   return { pdf: await buildPdf("Kunlik hisobot", date, lines), caption: `📊 <b>Kunlik hisobot</b> — ${date}\nSavdo: ${so(total)}, chiqim: ${so(outSum)}` };

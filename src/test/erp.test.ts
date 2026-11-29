@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { payrollBalance, cashBalance, canEdit, canSeeCost, companyResult, netProfit, payroll, toUZS } from "@/lib/erp";
+import { payrollBalance, cashBalance, ledgerBalance, canEdit, canSeeCost, companyResult, netProfit, payroll, toUZS } from "@/lib/erp";
 
 describe("MTG business rules", () => {
   it("company profit counts against invested capital (owner's example)", () => {
@@ -23,6 +23,14 @@ describe("MTG business rules", () => {
   });
   it("cash balance keeps so'm and dollars apart", () => {
     expect(cashBalance(1000000, [{ kind: "in", currency: "USD", amount: 500 }, { kind: "out", currency: "UZS", amount: 200000 }])).toEqual({ uzs: 800000, usd: 500 });
+  });
+  it("branch receipts credit the deposit once without recognising sales again", () => {
+    const receipts = [
+      { kind: "in", currency: "UZS", amount: 100000, receipt_id: "cash-receipt" },
+      { kind: "in", currency: "UZS", amount: 50000, receipt_id: "card-receipt" },
+    ];
+    expect(ledgerBalance(receipts)).toEqual({ uzs: 150000, usd: 0 });
+    expect(cashBalance(150000, receipts)).toEqual({ uzs: 150000, usd: 0 });
   });
   it("only owner and SEO see cost; only owner edits", () => {
     expect(canSeeCost("seo")).toBe(true);

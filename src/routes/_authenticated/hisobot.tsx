@@ -9,7 +9,7 @@ import { NON_EXPENSE, companyResult, netProfit, payroll, thisMonth, toUSD, toUZS
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/hisobot")({
-  head: () => ({ meta: [{ title: "Oylik hisobot — MTG" }, { name: "description", content: "Oylik sof foyda va korxonaning umumiy foydasi." }] }),
+  head: () => ({ meta: [{ title: "Oylik hisobot — MTG" }, { name: "description", content: "Oylik sof foyda, investitsiya va depozit natijasi." }, { property: "og:title", content: "Oylik hisobot — MTG" }, { property: "og:description", content: "Savdo foydasi, sarflar va investitsiyaga nisbatan korxona natijasi." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Page,
 });
 
@@ -23,7 +23,7 @@ function Page() {
       const [s, c, d, t, i, si, b, pu, pr] = await Promise.all([
         supabase.from("sales").select("id, total_uzs, created_at, branch_id, payment"),
         supabase.from("sale_costs").select("sale_id, cogs_uzs"),
-        supabase.from("cash_docs").select("kind, category, currency, amount, date"),
+        supabase.from("cash_docs").select("kind, category, currency, amount, date, receipt_id"),
         supabase.from("timesheets").select("month, days_worked, bonus, deduction, employees(daily_rate, currency)"),
         supabase.from("investments").select("kind, amount_usd"),
         supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs"),
@@ -70,7 +70,7 @@ function Page() {
     byProd.set(it.product_id, v);
   }
   const top = [...byProd].sort((a, b) => b[1].rev - a[1].rev).slice(0, 10);
-  const mDocs = (D?.docs ?? []).filter((x) => x.date.slice(0, 7) === month);
+  const mDocs = (D?.docs ?? []).filter((x) => x.date.slice(0, 7) === month && !x.receipt_id);
   const byCat = new Map<string, number>();
   for (const x of mDocs.filter((x) => x.kind === "out")) byCat.set(x.category, (byCat.get(x.category) ?? 0) + toUZS(Number(x.amount), x.currency, rate));
   const cashIn = mDocs.filter((x) => x.kind === "in").reduce((a, x) => a + toUZS(Number(x.amount), x.currency, rate), 0);
@@ -101,9 +101,9 @@ function Page() {
         <Panel title="Korxonaning umumiy holati">
           <div className="grid gap-3 sm:grid-cols-2">
             <Stat label="Kiritilgan investitsiya" value={fmtUSD(invested)} />
-            <Stat label="Jihozga sarflangan" value={fmtUSD(spent)} hint={`Qoldi: ${fmtUSD(co.remaining)}`} />
+            <Stat label="Jihozga sarflangan" value={fmtUSD(spent)} hint={`Kapital qoldig'i: ${fmtUSD(co.remaining)}`} />
             <Stat label="Jami sof foyda" value={fmtUSD(all.net / rate)} hint="Barcha oylar bo'yicha" />
-            <Stat label="Korxona qiymati" value={fmtUSD(co.value)} hint="Qolgan investitsiya + jami sof foyda" />
+            <Stat label="Depozit natijasi" value={fmtUSD(co.value)} hint="Kapital qoldig'i + jami savdo foydasi" />
           </div>
           <div className={`mt-4 rounded-2xl p-5 ${co.profit >= 0 ? "bg-ink text-ink-foreground" : "border border-destructive bg-card"}`}>
             <p className="text-xs font-semibold uppercase tracking-wide opacity-70">Korxonaning haqiqiy foydasi</p>

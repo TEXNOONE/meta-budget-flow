@@ -150,12 +150,10 @@ async function monthReport(me: Me) {
 }
 
 async function cashReport() {
-  const [{ data: sales }, { data: docs }] = await Promise.all([
-    supabaseAdmin.from("sales").select("total_uzs").eq("payment", "cash"),
-    supabaseAdmin.from("cash_docs").select("kind,currency,amount"),
-  ]);
-  const bal = cashBalance((sales ?? []).reduce((a, x) => a + Number(x.total_uzs), 0), docs ?? []);
-  return `💰 <b>Umumiy kassa balansi</b>\n\nSo'm: <b>${so(bal.uzs)}</b>\nDollar: <b>$${fmt(bal.usd)}</b>`;
+  const { data: docs } = await supabaseAdmin.from("cash_docs").select("kind,currency,amount,branch_id,branches(is_central)");
+  const central = (docs ?? []).filter((d) => !d.branch_id || d.branches?.is_central);
+  const bal = cashBalance(0, central);
+  return `💰 <b>Depozit balansi</b>\n\nSo'm: <b>${so(bal.uzs)}</b>\nDollar: <b>$${fmt(bal.usd)}</b>`;
 }
 
 async function branchCash(me: Me) {

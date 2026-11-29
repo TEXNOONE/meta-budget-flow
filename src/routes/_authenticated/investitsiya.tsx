@@ -1,26 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { FinancialLoadError } from "@/components/FinancialLoadError";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { Panel, Table, errMsg, useRate } from "@/components/erp";
 import { toUSD } from "@/lib/erp";
-import { fmtMoney, fmtUSD } from "@/lib/brand";
+import { depositQuery } from "@/lib/deposit";
+import { fmtMoney, fmtUSD, fmtUZS } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/_authenticated/investitsiya")({
-  head: () => ({ meta: [{ title: "Investitsiya — MTG" }, { name: "description", content: "Ishga kiritilgan sarmoya va jihozlarga sarf." }] }),
+  head: () => ({ meta: [{ title: "Investitsiya va depozit — MTG" }, { name: "description", content: "Ishga kiritilgan kapital, aylanmadagi depozit va sarflar." }, { property: "og:title", content: "Investitsiya va depozit — MTG" }, { property: "og:description", content: "Kiritilgan sarmoya va haqiqiy depozit alohida hisobda." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  loader: async ({ context }) => { await context.queryClient.ensureQueryData(depositQuery); },
   component: Page,
+  errorComponent: FinancialLoadError,
+  notFoundComponent: () => <p>Investitsiya hisoboti topilmadi.</p>,
 });
 
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
   const rate = useRate().data ?? 12800;
+  const deposit = useSuspenseQuery(depositQuery);
   const list = useQuery({ queryKey: ["investments"], queryFn: async () => (await supabase.from("investments").select("*").eq("kind", "in").order("date", { ascending: false })).data ?? [] });
   const spends = useQuery({ queryKey: ["cash_docs", "inv-spend"], queryFn: async () => (await supabase.from("cash_docs").select("*").eq("kind", "out").eq("category", "investitsiya").order("date", { ascending: false })).data ?? [] });
   const [f, setF] = useState({ amount: "", note: "", date: new Date().toISOString().slice(0, 10) });
@@ -38,14 +44,14 @@ function Page() {
   const invested = rows.reduce((s, r) => s + Number(r.amount_usd), 0);
   const spent = (spends.data ?? []).reduce((s, d) => s + toUSD(Number(d.amount), d.currency, rate), 0);
   return (
-    <AppShell title="Investitsiya" roles={["owner", "seo"]}>
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+    <AppShell title="Investitsiya va depozit" roles={["owner", "seo"]}>
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat accent label="Kiritilgan investitsiya" value={fmtUSD(invested)} />
-        <Stat label="Jihoz va boshqa sarflar" value={fmtUSD(spent)} hint="Pul oqimida «investitsiya» chiqimlari" />
-        <Stat label="Qolgan investitsiya" value={fmtUSD(invested - spent)} />
+        <Stat label="Jihoz va boshqa sarflar" value={fmtUSD(spent)} />
+        <Stat label="Depozit (so'm)" value={fmtUZS(Number(deposit.data?.uzs ?? 0))} />
+        <Stat label="Depozit ($)" value={fmtUSD(Number(deposit.data?.usd ?? 0))} />
       </div>
       <Panel title="Sarmoya kiritish">
-        <p className="mb-3 text-sm text-muted-foreground">Kiritilgan sarmoya umumiy kassaga ($) tushadi. Jihoz va boshqa sarflarni «Pul oqimi» bo'limida «investitsiya» kategoriyasi bilan chiqim qiling.</p>
         <div className="grid gap-3 sm:grid-cols-4">
           <div><Label>Summa ($)</Label><Input type="number" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
           <div><Label>Sana</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
@@ -63,7 +69,7 @@ function Page() {
           </tr>
         ))}
       </Table></div>
-      <div className="mt-6"><h2 className="mb-3 font-display text-lg font-bold">Investitsiyadan chiqimlar (Pul oqimidan)</h2><Table head={["Sana", "Summa", "Izoh"]} empty={(spends.data ?? []).length === 0}>
+      <div className="mt-6"><h2 className="mb-3 font-display text-lg font-bold">Depozitdan sarflar</h2><Table head={["Sana", "Summa", "Izoh"]} empty={(spends.data ?? []).length === 0}>
         {(spends.data ?? []).map((d) => (
           <tr key={d.id} className="border-t"><td className="p-3 text-xs">{d.date}</td><td className="p-3 font-semibold">{fmtMoney(Number(d.amount), d.currency)}</td><td className="p-3 text-xs text-muted-foreground">{d.note ?? "—"}</td></tr>
         ))}

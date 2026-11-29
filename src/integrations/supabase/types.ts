@@ -14,6 +14,64 @@ export type Database = {
   }
   public: {
     Tables: {
+      branch_receipts: {
+        Row: {
+          actual_card: number
+          actual_cash: number
+          branch_id: string
+          closure_id: string
+          difference: number | null
+          expected_card: number
+          expected_cash: number
+          id: string
+          shift_id: string
+        }
+        Insert: {
+          actual_card: number
+          actual_cash: number
+          branch_id: string
+          closure_id: string
+          difference?: number | null
+          expected_card: number
+          expected_cash: number
+          id?: string
+          shift_id: string
+        }
+        Update: {
+          actual_card?: number
+          actual_cash?: number
+          branch_id?: string
+          closure_id?: string
+          difference?: number | null
+          expected_card?: number
+          expected_cash?: number
+          id?: string
+          shift_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branch_receipts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "branch_receipts_closure_id_fkey"
+            columns: ["closure_id"]
+            isOneToOne: false
+            referencedRelation: "day_closures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "branch_receipts_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: true
+            referencedRelation: "cash_shifts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       branches: {
         Row: {
           address: string | null
@@ -54,6 +112,8 @@ export type Database = {
           id: string
           kind: string
           note: string | null
+          payment: string
+          receipt_id: string | null
           supplier_id: string | null
         }
         Insert: {
@@ -68,6 +128,8 @@ export type Database = {
           id?: string
           kind: string
           note?: string | null
+          payment?: string
+          receipt_id?: string | null
           supplier_id?: string | null
         }
         Update: {
@@ -82,6 +144,8 @@ export type Database = {
           id?: string
           kind?: string
           note?: string | null
+          payment?: string
+          receipt_id?: string | null
           supplier_id?: string | null
         }
         Relationships: [
@@ -97,6 +161,13 @@ export type Database = {
             columns: ["employee_id"]
             isOneToOne: false
             referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_docs_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: false
+            referencedRelation: "branch_receipts"
             referencedColumns: ["id"]
           },
           {
@@ -194,6 +265,39 @@ export type Database = {
           notes?: string | null
           phone?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      day_closures: {
+        Row: {
+          actual_card: number
+          actual_cash: number
+          closed_at: string
+          closed_by: string
+          date: string
+          expected_card: number
+          expected_cash: number
+          id: string
+        }
+        Insert: {
+          actual_card?: number
+          actual_cash?: number
+          closed_at?: string
+          closed_by: string
+          date?: string
+          expected_card?: number
+          expected_cash?: number
+          id?: string
+        }
+        Update: {
+          actual_card?: number
+          actual_cash?: number
+          closed_at?: string
+          closed_by?: string
+          date?: string
+          expected_card?: number
+          expected_cash?: number
+          id?: string
         }
         Relationships: []
       }
@@ -1285,6 +1389,15 @@ export type Database = {
         Returns: string
       }
       current_rate: { Args: never; Returns: number }
+      deposit_balance: {
+        Args: never
+        Returns: {
+          card_uzs: number
+          cash_uzs: number
+          usd: number
+          uzs: number
+        }[]
+      }
       gen_barcode: { Args: never; Returns: string }
       has_erp: {
         Args: { _r: Database["public"]["Enums"]["erp_role"][] }
@@ -1313,6 +1426,10 @@ export type Database = {
       }
       post_purchase: { Args: { _id: string }; Returns: undefined }
       return_sale: { Args: { _items: Json; _sale: string }; Returns: string }
+      settle_branch_shifts: {
+        Args: { _date: string; _items: Json }
+        Returns: string
+      }
       supplier_balances: {
         Args: never
         Returns: {

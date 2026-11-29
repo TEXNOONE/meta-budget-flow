@@ -41,15 +41,21 @@ export function companyResult(p: { invested: number; spent: number; netProfit: n
   return { remaining, value, profit: value - p.invested };
 }
 
-type Doc = { kind: string; currency: string; amount: number | string };
-/** Cash balance per currency: retail sales (UZS) plus cash-in docs minus cash-out docs. */
-export function cashBalance(salesUZS: number, docs: Doc[]) {
-  let uzs = salesUZS, usd = 0;
+type Doc = { kind: string; currency: string; amount: number | string; receipt_id?: string | null };
+/** Ledger balance includes central receipts but never adds sales on top. */
+export function ledgerBalance(docs: Doc[]) {
+  let uzs = 0, usd = 0;
   for (const d of docs) {
     const v = Number(d.amount) * (d.kind === "in" ? 1 : -1);
     if (d.currency === "USD") usd += v; else uzs += v;
   }
   return { uzs, usd };
+}
+
+/** Company funds: internal branch receipts must not count already-booked sales twice. */
+export function cashBalance(salesUZS: number, docs: Doc[]) {
+  const balance = ledgerBalance(docs.filter((d) => !d.receipt_id));
+  return { uzs: balance.uzs + salesUZS, usd: balance.usd };
 }
 
 export const thisMonth = () => new Date().toISOString().slice(0, 7);
