@@ -138,24 +138,24 @@
 
 /* Zinnur online shop theme (pink). Applied to <html> while a /shop page is open so dialogs inherit it. */
 .zinnur {
-  --background: oklch(0.987 0.01 355);
+  --background: oklch(0.955 0.035 355);
   --foreground: oklch(0.26 0.03 350);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.26 0.03 350);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.26 0.03 350);
-  --primary: oklch(0.62 0.21 355);
+  --primary: oklch(0.57 0.23 355);
   --primary-foreground: oklch(0.99 0.005 355);
-  --primary-soft: oklch(0.95 0.04 355);
-  --secondary: oklch(0.955 0.025 355);
+  --primary-soft: oklch(0.92 0.06 355);
+  --secondary: oklch(0.93 0.045 355);
   --secondary-foreground: oklch(0.26 0.03 350);
-  --muted: oklch(0.96 0.018 355);
-  --muted-foreground: oklch(0.5 0.03 350);
-  --accent: oklch(0.95 0.035 355);
+  --muted: oklch(0.94 0.035 355);
+  --muted-foreground: oklch(0.45 0.04 350);
+  --accent: oklch(0.92 0.055 355);
   --accent-foreground: oklch(0.26 0.03 350);
-  --border: oklch(0.915 0.03 355);
-  --input: oklch(0.915 0.03 355);
-  --ring: oklch(0.62 0.21 355);
+  --border: oklch(0.87 0.05 355);
+  --input: oklch(0.87 0.05 355);
+  --ring: oklch(0.57 0.23 355);
   --gradient-hero: radial-gradient(1000px 420px at 85% -10%, oklch(0.62 0.21 355 / 0.18), transparent 60%),
     radial-gradient(700px 360px at -10% 110%, oklch(0.8 0.12 340 / 0.2), transparent 60%);
   --shadow-pop: 0 18px 44px -20px oklch(0.62 0.21 355 / 0.5);
