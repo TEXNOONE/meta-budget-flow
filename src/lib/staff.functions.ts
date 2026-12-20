@@ -23,7 +23,10 @@ export const listStaff = createServerFn({ method: "GET" })
     ]);
     const { data: owners } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "super_admin");
     const ownerIds = new Set((owners ?? []).map((o) => o.user_id));
-    return (p ?? []).map((x) => {
+    // Online-shop customers have auth accounts too, but they are not staff.
+    const { data: cust } = await (supabaseAdmin as any).from("customers").select("user_id");
+    const customerIds = new Set(((cust ?? []) as { user_id: string }[]).map((c) => c.user_id));
+    return (p ?? []).filter((x) => !customerIds.has(x.id)).map((x) => {
       const st = (s ?? []).find((y) => y.user_id === x.id);
       return { ...x, isOwner: ownerIds.has(x.id), role: st?.role ?? null, branch_id: st?.branch_id ?? null };
     });

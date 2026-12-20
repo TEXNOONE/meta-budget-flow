@@ -1,9 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { ArrowRight, Boxes, Truck, Warehouse, Store, ScanBarcode, Wallet, CalendarDays, PiggyBank, FileBarChart, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BRAND } from "@/lib/brand";
+import { isShopHost } from "@/lib/shop.functions";
 
 export const Route = createFileRoute("/")({
+  beforeLoad: async () => { if (await isShopHost()) throw redirect({ to: "/shop", replace: true }); },
   head: () => ({
     meta: [
       { title: "MTG — savdo korxonasi uchun ERP tizimi" },

@@ -1,0 +1,25 @@
+name: Deploy to VPS
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - name: Upload and restart
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: 189.74.100.130
+        run: |
+          install -m 600 /dev/null key && printf '%s\n' "$KEY" > key
+          tar -czf app.tgz .output package.json
+          O="-i key -o StrictHostKeyChecking=accept-new"
+          scp $O app.tgz deploy/update.sh root@$HOST:/root/
+          ssh $O root@$HOST "bash /root/update.sh /root/app.tgz"

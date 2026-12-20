@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ShopRouteImport } from './routes/shop'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedFiliallarRouteImport } from './routes/_authenticated/filiallar'
 import { Route as AuthenticatedHisobotRouteImport } from './routes/_authenticated/hisobot'
@@ -21,6 +22,7 @@ import { Route as AuthenticatedInvestitsiyaRouteImport } from './routes/_authent
 import { Route as AuthenticatedKunYakuniRouteImport } from './routes/_authenticated/kun-yakuni'
 import { Route as AuthenticatedNarxlarRouteImport } from './routes/_authenticated/narxlar'
 import { Route as AuthenticatedOmborRouteImport } from './routes/_authenticated/ombor'
+import { Route as AuthenticatedOnlaynZakazRouteImport } from './routes/_authenticated/onlayn-zakaz'
 import { Route as AuthenticatedPosRouteImport } from './routes/_authenticated/pos'
 import { Route as AuthenticatedPulOqimiRouteImport } from './routes/_authenticated/pul-oqimi'
 import { Route as AuthenticatedTabelRouteImport } from './routes/_authenticated/tabel'
@@ -29,6 +31,11 @@ import { Route as AuthenticatedTelegramRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedTovarlarRouteImport } from './routes/_authenticated/tovarlar'
 import { Route as AuthenticatedXaridRouteImport } from './routes/_authenticated/xarid'
 import { Route as AuthenticatedXodimlarRouteImport } from './routes/_authenticated/xodimlar'
+import { Route as ShopIndexRouteImport } from './routes/shop.index'
+import { Route as ShopCartRouteImport } from './routes/shop.cart'
+import { Route as ShopCheckoutRouteImport } from './routes/shop.checkout'
+import { Route as ShopLoginRouteImport } from './routes/shop.login'
+import { Route as ShopOrdersRouteImport } from './routes/shop.orders'
 import { Route as ApiPublicTelegramCronRouteImport } from './routes/api/public/telegram/cron'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 
@@ -49,6 +56,11 @@ const AuthRoute = AuthRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShopRoute = ShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
@@ -93,6 +105,12 @@ const AuthenticatedOmborRoute = AuthenticatedOmborRouteImport.update({
   path: '/ombor',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedOnlaynZakazRoute =
+  AuthenticatedOnlaynZakazRouteImport.update({
+    id: '/onlayn-zakaz',
+    path: '/onlayn-zakaz',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPosRoute = AuthenticatedPosRouteImport.update({
   id: '/pos',
   path: '/pos',
@@ -134,6 +152,31 @@ const AuthenticatedXodimlarRoute = AuthenticatedXodimlarRouteImport.update({
   path: '/xodimlar',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ShopIndexRoute = ShopIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopCartRoute = ShopCartRouteImport.update({
+  id: '/cart',
+  path: '/cart',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopCheckoutRoute = ShopCheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopLoginRoute = ShopLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopOrdersRoute = ShopOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => ShopRoute,
+} as any)
 const ApiPublicTelegramCronRoute = ApiPublicTelegramCronRouteImport.update({
   id: '/api/public/telegram/cron',
   path: '/api/public/telegram/cron',
@@ -150,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/shop': typeof ShopRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/filiallar': typeof AuthenticatedFiliallarRoute
   '/hisobot': typeof AuthenticatedHisobotRoute
@@ -158,6 +202,7 @@ export interface FileRoutesByFullPath {
   '/kun-yakuni': typeof AuthenticatedKunYakuniRoute
   '/narxlar': typeof AuthenticatedNarxlarRoute
   '/ombor': typeof AuthenticatedOmborRoute
+  '/onlayn-zakaz': typeof AuthenticatedOnlaynZakazRoute
   '/pos': typeof AuthenticatedPosRoute
   '/pul-oqimi': typeof AuthenticatedPulOqimiRoute
   '/tabel': typeof AuthenticatedTabelRoute
@@ -166,6 +211,11 @@ export interface FileRoutesByFullPath {
   '/tovarlar': typeof AuthenticatedTovarlarRoute
   '/xarid': typeof AuthenticatedXaridRoute
   '/xodimlar': typeof AuthenticatedXodimlarRoute
+  '/shop/cart': typeof ShopCartRoute
+  '/shop/checkout': typeof ShopCheckoutRoute
+  '/shop/login': typeof ShopLoginRoute
+  '/shop/orders': typeof ShopOrdersRoute
+  '/shop/': typeof ShopIndexRoute
   '/api/public/telegram/cron': typeof ApiPublicTelegramCronRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -181,6 +231,7 @@ export interface FileRoutesByTo {
   '/kun-yakuni': typeof AuthenticatedKunYakuniRoute
   '/narxlar': typeof AuthenticatedNarxlarRoute
   '/ombor': typeof AuthenticatedOmborRoute
+  '/onlayn-zakaz': typeof AuthenticatedOnlaynZakazRoute
   '/pos': typeof AuthenticatedPosRoute
   '/pul-oqimi': typeof AuthenticatedPulOqimiRoute
   '/tabel': typeof AuthenticatedTabelRoute
@@ -189,6 +240,11 @@ export interface FileRoutesByTo {
   '/tovarlar': typeof AuthenticatedTovarlarRoute
   '/xarid': typeof AuthenticatedXaridRoute
   '/xodimlar': typeof AuthenticatedXodimlarRoute
+  '/shop/cart': typeof ShopCartRoute
+  '/shop/checkout': typeof ShopCheckoutRoute
+  '/shop/login': typeof ShopLoginRoute
+  '/shop/orders': typeof ShopOrdersRoute
+  '/shop': typeof ShopIndexRoute
   '/api/public/telegram/cron': typeof ApiPublicTelegramCronRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -198,6 +254,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/shop': typeof ShopRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/filiallar': typeof AuthenticatedFiliallarRoute
   '/_authenticated/hisobot': typeof AuthenticatedHisobotRoute
@@ -206,6 +263,7 @@ export interface FileRoutesById {
   '/_authenticated/kun-yakuni': typeof AuthenticatedKunYakuniRoute
   '/_authenticated/narxlar': typeof AuthenticatedNarxlarRoute
   '/_authenticated/ombor': typeof AuthenticatedOmborRoute
+  '/_authenticated/onlayn-zakaz': typeof AuthenticatedOnlaynZakazRoute
   '/_authenticated/pos': typeof AuthenticatedPosRoute
   '/_authenticated/pul-oqimi': typeof AuthenticatedPulOqimiRoute
   '/_authenticated/tabel': typeof AuthenticatedTabelRoute
@@ -214,6 +272,11 @@ export interface FileRoutesById {
   '/_authenticated/tovarlar': typeof AuthenticatedTovarlarRoute
   '/_authenticated/xarid': typeof AuthenticatedXaridRoute
   '/_authenticated/xodimlar': typeof AuthenticatedXodimlarRoute
+  '/shop/cart': typeof ShopCartRoute
+  '/shop/checkout': typeof ShopCheckoutRoute
+  '/shop/login': typeof ShopLoginRoute
+  '/shop/orders': typeof ShopOrdersRoute
+  '/shop/': typeof ShopIndexRoute
   '/api/public/telegram/cron': typeof ApiPublicTelegramCronRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -223,6 +286,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/shop'
     | '/dashboard'
     | '/filiallar'
     | '/hisobot'
@@ -231,6 +295,7 @@ export interface FileRouteTypes {
     | '/kun-yakuni'
     | '/narxlar'
     | '/ombor'
+    | '/onlayn-zakaz'
     | '/pos'
     | '/pul-oqimi'
     | '/tabel'
@@ -239,6 +304,11 @@ export interface FileRouteTypes {
     | '/tovarlar'
     | '/xarid'
     | '/xodimlar'
+    | '/shop/cart'
+    | '/shop/checkout'
+    | '/shop/login'
+    | '/shop/orders'
+    | '/shop/'
     | '/api/public/telegram/cron'
     | '/api/public/telegram/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -254,6 +324,7 @@ export interface FileRouteTypes {
     | '/kun-yakuni'
     | '/narxlar'
     | '/ombor'
+    | '/onlayn-zakaz'
     | '/pos'
     | '/pul-oqimi'
     | '/tabel'
@@ -262,6 +333,11 @@ export interface FileRouteTypes {
     | '/tovarlar'
     | '/xarid'
     | '/xodimlar'
+    | '/shop/cart'
+    | '/shop/checkout'
+    | '/shop/login'
+    | '/shop/orders'
+    | '/shop'
     | '/api/public/telegram/cron'
     | '/api/public/telegram/webhook'
   id:
@@ -270,6 +346,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/reset-password'
+    | '/shop'
     | '/_authenticated/dashboard'
     | '/_authenticated/filiallar'
     | '/_authenticated/hisobot'
@@ -278,6 +355,7 @@ export interface FileRouteTypes {
     | '/_authenticated/kun-yakuni'
     | '/_authenticated/narxlar'
     | '/_authenticated/ombor'
+    | '/_authenticated/onlayn-zakaz'
     | '/_authenticated/pos'
     | '/_authenticated/pul-oqimi'
     | '/_authenticated/tabel'
@@ -286,6 +364,11 @@ export interface FileRouteTypes {
     | '/_authenticated/tovarlar'
     | '/_authenticated/xarid'
     | '/_authenticated/xodimlar'
+    | '/shop/cart'
+    | '/shop/checkout'
+    | '/shop/login'
+    | '/shop/orders'
+    | '/shop/'
     | '/api/public/telegram/cron'
     | '/api/public/telegram/webhook'
   fileRoutesById: FileRoutesById
@@ -295,6 +378,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ShopRoute: typeof ShopRouteWithChildren
   ApiPublicTelegramCronRoute: typeof ApiPublicTelegramCronRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
 }
@@ -327,6 +411,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/shop': {
+      id: '/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/dashboard': {
@@ -385,6 +476,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOmborRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/onlayn-zakaz': {
+      id: '/_authenticated/onlayn-zakaz'
+      path: '/onlayn-zakaz'
+      fullPath: '/onlayn-zakaz'
+      preLoaderRoute: typeof AuthenticatedOnlaynZakazRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/pos': {
       id: '/_authenticated/pos'
       path: '/pos'
@@ -441,6 +539,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedXodimlarRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/shop/': {
+      id: '/shop/'
+      path: '/'
+      fullPath: '/shop/'
+      preLoaderRoute: typeof ShopIndexRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/shop/cart': {
+      id: '/shop/cart'
+      path: '/cart'
+      fullPath: '/shop/cart'
+      preLoaderRoute: typeof ShopCartRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/shop/checkout': {
+      id: '/shop/checkout'
+      path: '/checkout'
+      fullPath: '/shop/checkout'
+      preLoaderRoute: typeof ShopCheckoutRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/shop/login': {
+      id: '/shop/login'
+      path: '/login'
+      fullPath: '/shop/login'
+      preLoaderRoute: typeof ShopLoginRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/shop/orders': {
+      id: '/shop/orders'
+      path: '/orders'
+      fullPath: '/shop/orders'
+      preLoaderRoute: typeof ShopOrdersRouteImport
+      parentRoute: typeof ShopRoute
+    }
     '/api/public/telegram/cron': {
       id: '/api/public/telegram/cron'
       path: '/api/public/telegram/cron'
@@ -467,6 +600,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedKunYakuniRoute: typeof AuthenticatedKunYakuniRoute
   AuthenticatedNarxlarRoute: typeof AuthenticatedNarxlarRoute
   AuthenticatedOmborRoute: typeof AuthenticatedOmborRoute
+  AuthenticatedOnlaynZakazRoute: typeof AuthenticatedOnlaynZakazRoute
   AuthenticatedPosRoute: typeof AuthenticatedPosRoute
   AuthenticatedPulOqimiRoute: typeof AuthenticatedPulOqimiRoute
   AuthenticatedTabelRoute: typeof AuthenticatedTabelRoute
@@ -486,6 +620,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKunYakuniRoute: AuthenticatedKunYakuniRoute,
   AuthenticatedNarxlarRoute: AuthenticatedNarxlarRoute,
   AuthenticatedOmborRoute: AuthenticatedOmborRoute,
+  AuthenticatedOnlaynZakazRoute: AuthenticatedOnlaynZakazRoute,
   AuthenticatedPosRoute: AuthenticatedPosRoute,
   AuthenticatedPulOqimiRoute: AuthenticatedPulOqimiRoute,
   AuthenticatedTabelRoute: AuthenticatedTabelRoute,
@@ -499,11 +634,30 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface ShopRouteChildren {
+  ShopCartRoute: typeof ShopCartRoute
+  ShopCheckoutRoute: typeof ShopCheckoutRoute
+  ShopLoginRoute: typeof ShopLoginRoute
+  ShopOrdersRoute: typeof ShopOrdersRoute
+  ShopIndexRoute: typeof ShopIndexRoute
+}
+
+const ShopRouteChildren: ShopRouteChildren = {
+  ShopCartRoute: ShopCartRoute,
+  ShopCheckoutRoute: ShopCheckoutRoute,
+  ShopLoginRoute: ShopLoginRoute,
+  ShopOrdersRoute: ShopOrdersRoute,
+  ShopIndexRoute: ShopIndexRoute,
+}
+
+const ShopRouteWithChildren = ShopRoute._addFileChildren(ShopRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ShopRoute: ShopRouteWithChildren,
   ApiPublicTelegramCronRoute: ApiPublicTelegramCronRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
 }

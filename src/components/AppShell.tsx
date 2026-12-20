@@ -1,7 +1,7 @@
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
-import { LayoutDashboard, Truck, ShoppingCart, Warehouse, Store, ScanBarcode, Moon, ClipboardCheck, Wallet, CalendarDays, PiggyBank, FileBarChart, UserCog, LogOut, Package, Boxes, Send, Tags, Settings } from "lucide-react";
+import { LayoutDashboard, Truck, ShoppingCart, Warehouse, Store, ScanBarcode, Moon, ClipboardCheck, Wallet, CalendarDays, PiggyBank, FileBarChart, UserCog, LogOut, Package, Boxes, Send, Tags, Settings, Globe } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { BRAND } from "@/lib/brand";
 import { ROLE_LABELS, type Role } from "@/lib/erp";
@@ -16,6 +16,7 @@ export const NAV = [
   { to: "/ombor", label: "Markaziy ombor", icon: Warehouse, roles: ALL },
   { to: "/filiallar", label: "Filiallar", icon: Store, roles: ALL },
   { to: "/pos", label: "POS kassa", icon: ScanBarcode, roles: ["owner", "seo", "cashier", "branch_manager"] },
+  { to: "/onlayn-zakaz", label: "Onlayn zakaz", icon: Globe, roles: ["owner", "seo", "cashier", "branch_manager"] },
   { to: "/kun-yakuni", label: "Kun yakuni", icon: Moon, roles: ["owner", "seo", "cashier", "branch_manager"] },
   { to: "/inventarizatsiya", label: "Inventarizatsiya", icon: ClipboardCheck, roles: ["owner", "seo", "warehouse", "branch_manager"] },
   { to: "/pul-oqimi", label: "Pul oqimi", icon: Wallet, roles: ["owner", "seo", "accountant", "branch_manager", "cashier"] },
