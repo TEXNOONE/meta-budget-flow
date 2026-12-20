@@ -1,26 +1,29 @@
-# traget
+# meta-budget-flow
 
-yangi loyxa yasaymiz targetoliklar uchun dastur buladi bu dasturda meta bilan ulab ishlatsa buladigan qilib targetoliklar uchun havo va suv kabi muhum dastur qilib beri reklama bujetini sozlash lidlar oqimi kabi keraklik insturument bilan jixozlangan bulsin va bu saas madel bulib super admin umarovabdulatif@icloud.com buladi va email tasdiqlashdi uchirib quy parol oldiga kuz zinachogini quy ruyxatdan utish kirish qisimlarini konversiyaga uxshat breng va dastur nomi hozircha yuq
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://meta-budget-flow.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b621254c-d957-4907-a84b-f22e76663c70).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Savdo / ERP tizimi (TanStack Start + React 19 + Supabase + Tailwind v4). Loyiha endi Lovable'ga bog'liq emas: oddiy Vite konfiguratsiyasi, o'z auth va xatolik oqimi bilan ishlaydi.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install        # yoki npm i
+cp .env.example .env   # Supabase qiymatlarini kiriting
+bun run dev        # http://localhost:8080
+bun run test
+bun run build
 ```
+
+## Environment
+
+Brauzer (build vaqtida): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`.
+
+Server (hosting env): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `TELEGRAM_BOT_TOKEN` (ixtiyoriy, owner paneldan ham saqlanadi), `APP_URL` (jamoat URL, Telegram webhook uchun), `CRON_SECRET` (`/api/public/telegram/cron` uchun `Authorization: Bearer ...`), `DATABASE_URL` (faqat `drizzle-kit` uchun).
+
+## Deploy
+
+`bun run build` Nitro bilan quriladi. Standart preset — Node server (`node .output/server/index.mjs`). Boshqa platforma uchun: `NITRO_PRESET=cloudflare-module bun run build` (yoki `vercel`, `netlify`).
+
+Cron: `deploy/setup.sh` VPS uchun cron yozuvlarini o'zi qo'yadi (body: `{"kind":"daily"}` va `{"kind":"showcase"}`).
+
+## Docs
+
+Arxitektura qoidalari: `AGENTS.md`. Loyiha yo'l xaritasi: `roadmap.md`, `docs/`.

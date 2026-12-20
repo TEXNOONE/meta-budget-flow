@@ -3,7 +3,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizePhone } from "./phone";
 import { ROLE_LABELS, NON_EXPENSE, cashBalance, monthRange, netProfit, payroll, payrollBalance, toUZS, type Role } from "./erp";
 
-export const WEBHOOK_URL = "https://project--b621254c-d957-4907-a84b-f22e76663c70-dev.lovable.app/api/public/telegram/webhook";
+const APP_URL = (process.env["APP_URL"] ?? "").replace(/\/+$/, "");
+export const WEBHOOK_URL = `${APP_URL}/api/public/telegram/webhook`;
 /** Token saved by the owner in Telegram settings wins; otherwise the project secret. */
 export async function getToken() {
   const { data } = await supabaseAdmin.from("telegram_settings").select("bot_token").eq("id", 1).maybeSingle();

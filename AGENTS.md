@@ -1,14 +1,3 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-<!-- LOVABLE:END -->
-
 ## Architecture rules
 - Owner = `super_admin` in `user_roles` (granted by `handle_new_user` trigger by email); every other staff role lives in `staff` (erp_role + branch_id), assigned only by the owner — keeps privilege data out of user-editable tables.
 - RLS uses helper fns `is_owner()`, `is_mgr()` (owner or SEO), `my_role()`, `my_branch()`, `can_branch()`; UPDATE/DELETE policies are owner-only on all ERP tables — matches "only owner edits/deletes".
