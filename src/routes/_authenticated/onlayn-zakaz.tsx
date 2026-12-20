@@ -8,6 +8,7 @@ import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { Panel, errMsg } from "@/components/erp";
 import { fmtNum, fmtUZS } from "@/lib/brand";
+import { orderCode } from "@/lib/shop-format";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/onlayn-zakaz")({
@@ -31,6 +32,7 @@ function Page() {
   const qc = useQueryClient();
   const notify = useServerFn(notifyEvent);
   const [tab, setTab] = useState<Status | "all">("new");
+  const [find, setFind] = useState("");
   const list = useQuery({
     queryKey: ["web-orders"],
     refetchInterval: 15_000,
@@ -56,12 +58,15 @@ function Page() {
     onSuccess: () => done("Buyurtma bekor qilindi"), onError: (e) => toast.error(errMsg(e)),
   });
   const all = list.data ?? [];
-  const shown = tab === "all" ? all : all.filter((o) => o.status === tab);
+  const needle = find.trim().toLowerCase().replace(/^zn-?0*/, "");
+  const byFind = (o: Order) => !needle || String(o.number).includes(needle) || (o.customers?.phone ?? "").replace(/\D/g, "").includes(needle.replace(/\D/g, "") || "\u0000") || (o.customers?.name ?? "").toLowerCase().includes(needle);
+  const shown = (needle ? all : tab === "all" ? all : all.filter((o) => o.status === tab)).filter(byFind);
   const count = (s: Status) => all.filter((o) => o.status === s).length;
   const busy = confirmO.isPending || deliver.isPending || cancel.isPending;
 
   return (
     <AppShell title="Onlayn zakaz" roles={["owner", "seo", "cashier", "branch_manager"]}>
+      <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Raqam (ZN-00012), telefon yoki ism bo'yicha qidirish" className="mb-3 h-10 w-full max-w-md rounded-xl border bg-card px-3 text-sm" />
       <div className="mb-4 flex flex-wrap gap-2">
         {TABS.map((t) => (
           <button key={t.v} onClick={() => setTab(t.v)} className={`rounded-full border px-4 py-1.5 text-sm font-medium transition ${tab === t.v ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}>
@@ -72,7 +77,7 @@ function Page() {
       {list.isLoading ? <p className="text-muted-foreground">Yuklanmoqda…</p> : !shown.length ? <p className="text-muted-foreground">Buyurtmalar yo'q.</p> : (
         <div className="grid gap-4">
           {shown.map((o) => (
-            <Panel key={o.id} title={`№${o.number} · ${o.customers?.name ?? "Mijoz"}`} actions={<span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{LABEL[o.status]}</span>}>
+            <Panel key={o.id} title={`${orderCode(o.number)} · ${o.customers?.name ?? "Mijoz"}`} actions={<span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{LABEL[o.status]}</span>}>
               <p className="text-sm text-muted-foreground">{when(o.created_at)} · {o.customers?.phone ?? ""}{o.phone2 ? ` · qo'shimcha: ${o.phone2}` : ""}</p>
               <p className="mt-1 text-sm">{o.delivery === "delivery" ? `🚚 Yetkazish: ${[o.region, o.district, o.address].filter(Boolean).join(", ")}` : "🏬 Do'kondan olib ketadi"}{o.note ? ` · 💬 ${o.note}` : ""}</p>
               <ul className="mt-3 divide-y text-sm">
@@ -82,7 +87,7 @@ function Page() {
                 <p className="font-display text-xl font-bold">{fmtUZS(Number(o.total_uzs))} <span className="text-xs font-normal text-muted-foreground">naqd</span></p>
                 <div className="flex gap-2">
                   {o.status === "new" && <>
-                    <Button variant="outline" size="sm" disabled={busy} onClick={() => { if (confirm(`№${o.number} buyurtmani bekor qilasizmi?`)) cancel.mutate(o.id); }}>Bekor qilish</Button>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => { if (confirm(`${orderCode(o.number)} buyurtmani bekor qilasizmi?`)) cancel.mutate(o.id); }}>Bekor qilish</Button>
                     <Button variant="hero" size="sm" disabled={busy} onClick={() => confirmO.mutate(o.id)}>Tasdiqlash</Button>
                   </>}
                   {o.status === "confirmed" && <Button variant="hero" size="sm" disabled={busy} onClick={() => deliver.mutate(o.id)}>Topshirildi</Button>}

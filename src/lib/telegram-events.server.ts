@@ -277,7 +277,7 @@ export async function sendWebOrderNotice(orderId: string, customerId: string) {
   ]);
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const lines = (items ?? []).map((i: any) => `• ${esc(i.products?.name ?? "")} × ${Number(i.qty)} = ${so(Number(i.qty) * Number(i.price_uzs))}`).join("\n");
-  const text = `🛍 <b>Yangi onlayn buyurtma №${o.number}</b>\n👤 ${esc(c?.name ?? "")} · ${esc(c?.phone ?? "")}${o.phone2 ? ` / ${esc(o.phone2)}` : ""}\n${o.delivery === "delivery" ? `🚚 Yetkazish: ${esc([o.region, o.district, o.address].filter(Boolean).join(", "))}` : "🏬 Do'kondan olib ketadi"}${o.note ? `\n💬 ${esc(o.note)}` : ""}\n\n${lines}\n\n💰 Jami: <b>${so(Number(o.total_uzs))}</b> (qabul qilganda naqd)\nERP → "Onlayn zakaz" bo'limida tasdiqlang.`;
+  const text = `🛍 <b>Yangi onlayn buyurtma ZN-${String(o.number).padStart(5, "0")}</b>\n👤 ${esc(c?.name ?? "")} · ${esc(c?.phone ?? "")}${o.phone2 ? ` / ${esc(o.phone2)}` : ""}\n${o.delivery === "delivery" ? `🚚 Yetkazish: ${esc([o.region, o.district, o.address].filter(Boolean).join(", "))}` : "🏬 Do'kondan olib ketadi"}${o.note ? `\n💬 ${esc(o.note)}` : ""}\n\n${lines}\n\n💰 Jami: <b>${so(Number(o.total_uzs))}</b> (qabul qilganda naqd)\nERP → "Onlayn zakaz" bo'limida tasdiqlang.`;
   let n = 0;
   for (const t of ch ?? []) { await sendPhotos(t.chat_id, [], text); n++; }
   return n;
