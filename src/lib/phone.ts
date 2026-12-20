@@ -4,3 +4,6 @@ export function normalizePhone(raw: string) {
   if (d.length === 9) d = "998" + d;
   return d.length >= 9 && d.length <= 15 ? `+${d}` : null;
 }
+
+/** Customers of the online shop sign in with a phone number; the auth email is derived from it and never shown. */
+export const customerEmail = (phone: string) => `c${phone.replace(/\D/g, "")}@zinnur.maxsell.uz`;
