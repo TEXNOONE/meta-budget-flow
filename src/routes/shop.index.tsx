@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ImageOff, Search, ShoppingBag } from "lucide-react";
+import { ImageOff, Plus, Search, ShoppingBag, Store, Truck, Banknote } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,8 +18,8 @@ type Sort = "name" | "cheap" | "expensive";
 
 function Photo({ p, className = "" }: { p: ShopProduct; className?: string }) {
   return p.images[0]
-    ? <img src={p.images[0]} alt={p.name} loading="lazy" className={`size-full object-cover ${className}`} />
-    : <div className="grid size-full place-items-center bg-muted text-muted-foreground"><ImageOff className="size-8" /></div>;
+    ? <img src={p.images[0]} alt={p.name} loading="lazy" className={`size-full object-contain p-3 ${className}`} />
+    : <div className="grid size-full place-items-center bg-white text-muted-foreground"><ImageOff className="size-8" /></div>;
 }
 
 function Catalog() {
@@ -39,58 +39,73 @@ function Catalog() {
   const add = (p: ShopProduct) => { cart.set(p.id, cart.qtyOf(p.id) + 1, p.qty); toast.success("Savatga qo'shildi"); };
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-3xl bg-hero border p-6 sm:p-10">
-        <h1 className="font-display text-3xl font-bold leading-tight sm:text-5xl">Zinnur — <span className="text-primary">uyingiz uchun tozalov vositalari</span></h1>
-        <p className="mt-3 max-w-xl text-muted-foreground">Maishiy kimyo: kir yuvish, idish yuvish, tozalash va gigiena vositalari. Tanlang, savatga soling va buyurtma bering. To'lov tovarni qabul qilganda naqd.</p>
-        {cat.data?.shop && (cat.data.shop.phone || cat.data.shop.address) && (
-          <p className="mt-3 text-sm text-muted-foreground">{cat.data.shop.address && <>📍 {cat.data.shop.address} </>}{cat.data.shop.phone && <>· 📞 {cat.data.shop.phone}</>}</p>
-        )}
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-[2rem] bg-primary px-6 py-8 text-primary-foreground sm:px-12 sm:py-14">
+        <svg aria-hidden className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 800 360" preserveAspectRatio="xMaxYMid slice">
+          <defs><radialGradient id="bub" cx="35%" cy="30%" r="75%"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".55" stopColor="#fff" stopOpacity=".12" /><stop offset="1" stopColor="#fff" stopOpacity=".04" /></radialGradient></defs>
+          {([[640, 90, 120], [735, 235, 70], [560, 255, 46], [470, 60, 30], [760, 30, 26], [690, 330, 40]] as [number, number, number][]).map(([x, y, r], i) => (
+            <g key={i}><circle cx={x} cy={y} r={r} fill="url(#bub)" stroke="#fff" strokeOpacity=".5" /><ellipse cx={x - r * 0.35} cy={y - r * 0.4} rx={r * 0.18} ry={r * 0.1} fill="#fff" opacity=".7" transform={`rotate(-35 ${x - r * 0.35} ${y - r * 0.4})`} /></g>
+          ))}
+        </svg>
+        <div className="relative max-w-xl">
+          <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">Uyingiz toza bo'lsin</h1>
+          <p className="mt-4 max-w-md text-base text-primary-foreground/90 sm:text-lg">Kir yuvish, idish yuvish, tozalash va gigiena vositalari. Tanlang, buyurtma bering, eshigingizgacha yetkazamiz.</p>
+          <a href="#tovarlar" className="mt-6 inline-flex h-12 items-center rounded-full bg-white px-7 font-bold text-primary shadow-pop transition hover:bg-white/90">Tovarlarni ko'rish</a>
+        </div>
       </section>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kir yuvish kukuni, idish yuvish, tozalagich…" className="h-11 rounded-xl bg-card pl-9" />
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {[[Truck, "O'zbekiston bo'ylab yetkazish", "Viloyat va tumanni o'zingiz tanlaysiz"], [Banknote, "Qabul qilganda naqd to'lov", "Oldindan pul to'lash shart emas"], [Store, "Do'kondan olib ketish", cat.data?.shop?.address ?? "Buyurtma berishda tanlang"]].map(([Icon, t, d]: any) => (
+          <li key={t} className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"><Icon className="size-5" /></span><span><b className="block text-sm">{t}</b><span className="block text-xs text-muted-foreground">{d}</span></span></li>
+        ))}
+      </ul>
+
+      <div id="tovarlar" className="sticky top-[3.4rem] z-20 -mx-4 space-y-2 bg-background/95 px-4 py-2 backdrop-blur">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tovar qidirish" className="h-12 rounded-full border-transparent bg-card pl-10 shadow-sm" />
+          </div>
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Saralash" className="h-12 rounded-full border-transparent bg-card px-4 text-sm shadow-sm">
+            <option value="name">Nomi bo'yicha</option>
+            <option value="cheap">Avval arzonlari</option>
+            <option value="expensive">Avval qimmatlari</option>
+          </select>
         </div>
-        <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Saralash" className="h-11 rounded-xl border bg-card px-3 text-sm">
-          <option value="name">Nomi bo'yicha</option>
-          <option value="cheap">Avval arzonlari</option>
-          <option value="expensive">Avval qimmatlari</option>
-        </select>
+        {brands.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+            {["", ...brands].map((b) => (
+              <button key={b || "all"} onClick={() => setBrand(b)} className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition ${brand === b ? "bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}>{b || "Hammasi"}</button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {brands.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {["", ...brands].map((b) => (
-            <button key={b || "all"} onClick={() => setBrand(b)} className={`shrink-0 rounded-full border px-4 py-1.5 text-sm font-medium transition ${brand === b ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent"}`}>{b || "Hammasi"}</button>
-          ))}
-        </div>
-      )}
-
       {cat.isLoading ? (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4.6] rounded-2xl" />)}</div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4.4] rounded-3xl" />)}</div>
       ) : cat.isError ? (
         <p className="py-16 text-center text-muted-foreground">Tovarlarni yuklab bo'lmadi. Sahifani yangilang.</p>
       ) : !cat.data?.shop ? (
         <p className="py-16 text-center text-muted-foreground">Do'kon tez orada ochiladi.</p>
       ) : list.length === 0 ? (
-        <p className="py-16 text-center text-muted-foreground">{all.length ? "Hech narsa topilmadi." : "Hozircha sotuvda tovar yo'q."}</p>
+        <p className="py-16 text-center text-muted-foreground">{all.length ? "Hech narsa topilmadi. Boshqa so'z bilan qidirib ko'ring." : "Hozircha sotuvda tovar yo'q."}</p>
       ) : (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">
           {list.map((p) => {
             const inCart = cart.qtyOf(p.id);
+            const max = Math.floor(p.qty);
             return (
-              <article key={p.id} className="group flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition hover:shadow-pop">
-                <button type="button" onClick={() => setOpen(p)} className="aspect-[3/4] overflow-hidden bg-muted text-left" aria-label={`${p.name} haqida`}><Photo p={p} className="transition duration-300 group-hover:scale-105" /></button>
-                <div className="flex flex-1 flex-col gap-2 p-3">
-                  <div className="min-h-[2.75rem]">
-                    {p.brand && <p className="text-xs font-semibold uppercase tracking-wide text-primary">{p.brand}</p>}
-                    <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{p.name}</h3>
-                  </div>
-                  <p className="font-display text-lg font-bold">{fmtUZS(p.price)}</p>
-                  {p.qty <= 5 && <p className="-mt-1 text-xs text-destructive">Oxirgi {Math.floor(p.qty)} {p.unit}</p>}
-                  {inCart > 0 ? <QtyControl qty={inCart} max={Math.floor(p.qty)} onChange={(n) => cart.set(p.id, n, Math.floor(p.qty))} /> : <Button variant="hero" size="sm" className="mt-auto" onClick={() => add(p)}><ShoppingBag className="size-4" />Savatga</Button>}
+              <article key={p.id} className="group flex flex-col overflow-hidden rounded-3xl bg-card shadow-sm ring-1 ring-black/5 transition hover:shadow-pop">
+                <div className="relative aspect-square bg-white">
+                  <button type="button" onClick={() => setOpen(p)} className="block size-full" aria-label={`${p.name} haqida`}><Photo p={p} className="transition duration-300 group-hover:scale-105" /></button>
+                  {p.qty <= 5 && <span className="absolute left-2.5 top-2.5 rounded-full bg-destructive px-2.5 py-1 text-[11px] font-bold text-white">Oxirgi {max} {p.unit}</span>}
+                  {inCart === 0 && <button type="button" onClick={() => add(p)} aria-label={`${p.name} savatga`} className="absolute bottom-2.5 right-2.5 grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-pop transition active:scale-95"><Plus className="size-6" /></button>}
+                </div>
+                <div className="flex flex-1 flex-col gap-1 p-3.5">
+                  {p.brand && <p className="text-xs font-bold text-primary">{p.brand}</p>}
+                  <h3 className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-snug">{p.name}</h3>
+                  <p className="mt-1 font-display text-xl font-extrabold tracking-tight">{fmtUZS(p.price)}</p>
+                  {inCart > 0 && <QtyControl qty={inCart} max={max} onChange={(n) => cart.set(p.id, n, max)} />}
                 </div>
               </article>
             );

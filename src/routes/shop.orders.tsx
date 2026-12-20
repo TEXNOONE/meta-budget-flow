@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { fmtUZS } from "@/lib/brand";
+import { orderCode } from "@/lib/shop-format";
 import { useCustomer } from "@/components/shop/useCustomer";
 
 export const Route = createFileRoute("/shop/orders")({ component: Orders });
@@ -53,7 +54,7 @@ function Orders() {
       ) : q.data.map((o) => (
         <article key={o.id} className="rounded-2xl border bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 className="font-semibold">Buyurtma №{o.number}</h2><p className="text-xs text-muted-foreground">{when(o.created_at)}</p></div>
+            <div><h2 className="font-semibold">Buyurtma {orderCode(o.number)}</h2><p className="text-xs text-muted-foreground">{when(o.created_at)}</p></div>
             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS[o.status].cls}`}>{STATUS[o.status].label}</span>
           </div>
           <ul className="mt-3 divide-y text-sm">

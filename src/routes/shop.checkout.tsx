@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { fmtUZS } from "@/lib/brand";
 import { useCart } from "@/lib/cart";
+import { orderCode } from "@/lib/shop-format";
 import { notifyWebOrder, shopCatalog } from "@/lib/shop.functions";
 import { useCustomer } from "@/components/shop/useCustomer";
 import { REGIONS, districtsOf } from "@/lib/uz-regions";
@@ -59,7 +60,7 @@ function Checkout() {
     cart.clear();
     qc.invalidateQueries({ queryKey: ["shop-orders"] });
     qc.invalidateQueries({ queryKey: ["shop-catalog"] });
-    toast.success(`Buyurtma №${o.number} qabul qilindi`);
+    toast.success(`Buyurtma ${orderCode(o.number)} qabul qilindi. Shu raqamni saqlab qo'ying.`);
     navigate({ to: "/shop/orders" });
   };
 
