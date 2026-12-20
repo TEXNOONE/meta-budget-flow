@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/onlayn-zakaz")({
 
 type Status = "new" | "confirmed" | "delivered" | "cancelled";
 type Order = {
-  id: string; number: number; status: Status; delivery: "delivery" | "pickup"; address: string | null; note: string | null; total_uzs: number; created_at: string;
+  id: string; number: number; status: Status; delivery: "delivery" | "pickup"; region: string | null; district: string | null; address: string | null; phone2: string | null; note: string | null; total_uzs: number; created_at: string;
   customers: { name: string; phone: string } | null;
   web_order_items: { qty: number; price_uzs: number; products: { name: string } | null }[];
 };
@@ -36,7 +36,7 @@ function Page() {
     refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("web_orders")
-        .select("id,number,status,delivery,address,note,total_uzs,created_at,customers(name,phone),web_order_items(qty,price_uzs,products(name))").order("created_at", { ascending: false }).limit(300);
+        .select("id,number,status,delivery,region,district,address,phone2,note,total_uzs,created_at,customers(name,phone),web_order_items(qty,price_uzs,products(name))").order("created_at", { ascending: false }).limit(300);
       if (error) throw error;
       return (data ?? []) as Order[];
     },
@@ -73,8 +73,8 @@ function Page() {
         <div className="grid gap-4">
           {shown.map((o) => (
             <Panel key={o.id} title={`№${o.number} · ${o.customers?.name ?? "Mijoz"}`} actions={<span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{LABEL[o.status]}</span>}>
-              <p className="text-sm text-muted-foreground">{when(o.created_at)} · {o.customers?.phone ?? ""}</p>
-              <p className="mt-1 text-sm">{o.delivery === "delivery" ? `🚚 Yetkazish: ${o.address ?? ""}` : "🏬 Do'kondan olib ketadi"}{o.note ? ` · 💬 ${o.note}` : ""}</p>
+              <p className="text-sm text-muted-foreground">{when(o.created_at)} · {o.customers?.phone ?? ""}{o.phone2 ? ` · qo'shimcha: ${o.phone2}` : ""}</p>
+              <p className="mt-1 text-sm">{o.delivery === "delivery" ? `🚚 Yetkazish: ${[o.region, o.district, o.address].filter(Boolean).join(", ")}` : "🏬 Do'kondan olib ketadi"}{o.note ? ` · 💬 ${o.note}` : ""}</p>
               <ul className="mt-3 divide-y text-sm">
                 {o.web_order_items.map((i, k) => <li key={k} className="flex justify-between gap-3 py-1.5"><span>{i.products?.name ?? "Tovar"} × {fmtNum(Number(i.qty))}</span><span>{fmtUZS(Number(i.qty) * Number(i.price_uzs))}</span></li>)}
               </ul>

@@ -11,7 +11,7 @@ import { useCustomer } from "@/components/shop/useCustomer";
 export const Route = createFileRoute("/shop/orders")({ component: Orders });
 
 type Order = {
-  id: string; number: number; status: "new" | "confirmed" | "delivered" | "cancelled"; delivery: "delivery" | "pickup"; address: string | null; note: string | null; total_uzs: number; created_at: string;
+  id: string; number: number; status: "new" | "confirmed" | "delivered" | "cancelled"; delivery: "delivery" | "pickup"; region: string | null; district: string | null; address: string | null; phone2: string | null; note: string | null; total_uzs: number; created_at: string;
   web_order_items: { qty: number; price_uzs: number; products: { name: string } | null }[];
 };
 const STATUS = {
@@ -33,7 +33,7 @@ function Orders() {
     refetchInterval: 20_000,
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("web_orders")
-        .select("id,number,status,delivery,address,note,total_uzs,created_at,web_order_items(qty,price_uzs,products(name))").order("created_at", { ascending: false }).limit(100);
+        .select("id,number,status,delivery,region,district,address,phone2,note,total_uzs,created_at,web_order_items(qty,price_uzs,products(name))").order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       return (data ?? []) as Order[];
     },
@@ -59,7 +59,7 @@ function Orders() {
           <ul className="mt-3 divide-y text-sm">
             {o.web_order_items.map((i, k) => <li key={k} className="flex justify-between gap-3 py-1.5"><span>{i.products?.name ?? "Tovar"} × {Number(i.qty)}</span><span className="shrink-0">{fmtUZS(Number(i.qty) * Number(i.price_uzs))}</span></li>)}
           </ul>
-          <p className="mt-3 text-sm text-muted-foreground">{o.delivery === "delivery" ? `Yetkazish: ${o.address ?? ""}` : "Do'kondan olib ketish"}</p>
+          <p className="mt-3 text-sm text-muted-foreground">{o.delivery === "delivery" ? `Yetkazish: ${[o.region, o.district, o.address].filter(Boolean).join(", ")}` : "Do'kondan olib ketish"}</p>
           <div className="mt-3 flex items-center justify-between gap-3">
             <p className="font-display text-xl font-bold">{fmtUZS(Number(o.total_uzs))}</p>
             {o.status === "new" && <Button variant="outline" size="sm" disabled={cancel.isPending} onClick={() => { if (confirm("Buyurtmani bekor qilasizmi?")) cancel.mutate(o.id); }}>Bekor qilish</Button>}

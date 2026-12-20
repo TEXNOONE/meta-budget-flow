@@ -268,7 +268,7 @@ export async function shiftProfit(shiftId: string) {
 /** New online order: text message to the Zinnur branch channels (key branch:<id>). Only for orders created in the last 15 minutes. */
 export async function sendWebOrderNotice(orderId: string, customerId: string) {
   const db = supabaseAdmin as any;
-  const { data: o } = await db.from("web_orders").select("id,number,customer_id,branch_id,delivery,address,note,total_uzs,status,created_at").eq("id", orderId).maybeSingle();
+  const { data: o } = await db.from("web_orders").select("id,number,customer_id,branch_id,delivery,region,district,address,phone2,note,total_uzs,status,created_at").eq("id", orderId).maybeSingle();
   if (!o || o.customer_id !== customerId || o.status !== "new" || Date.now() - new Date(o.created_at).getTime() > 15 * 60e3) return 0;
   const [{ data: c }, { data: items }, { data: ch }] = await Promise.all([
     db.from("customers").select("name,phone").eq("user_id", customerId).maybeSingle(),
@@ -277,7 +277,7 @@ export async function sendWebOrderNotice(orderId: string, customerId: string) {
   ]);
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const lines = (items ?? []).map((i: any) => `• ${esc(i.products?.name ?? "")} × ${Number(i.qty)} = ${so(Number(i.qty) * Number(i.price_uzs))}`).join("\n");
-  const text = `🛍 <b>Yangi onlayn buyurtma №${o.number}</b>\n👤 ${esc(c?.name ?? "")} · ${esc(c?.phone ?? "")}\n${o.delivery === "delivery" ? `🚚 Yetkazish: ${esc(o.address ?? "")}` : "🏬 Do'kondan olib ketadi"}${o.note ? `\n💬 ${esc(o.note)}` : ""}\n\n${lines}\n\n💰 Jami: <b>${so(Number(o.total_uzs))}</b> (qabul qilganda naqd)\nERP → "Onlayn zakaz" bo'limida tasdiqlang.`;
+  const text = `🛍 <b>Yangi onlayn buyurtma №${o.number}</b>\n👤 ${esc(c?.name ?? "")} · ${esc(c?.phone ?? "")}${o.phone2 ? ` / ${esc(o.phone2)}` : ""}\n${o.delivery === "delivery" ? `🚚 Yetkazish: ${esc([o.region, o.district, o.address].filter(Boolean).join(", "))}` : "🏬 Do'kondan olib ketadi"}${o.note ? `\n💬 ${esc(o.note)}` : ""}\n\n${lines}\n\n💰 Jami: <b>${so(Number(o.total_uzs))}</b> (qabul qilganda naqd)\nERP → "Onlayn zakaz" bo'limida tasdiqlang.`;
   let n = 0;
   for (const t of ch ?? []) { await sendPhotos(t.chat_id, [], text); n++; }
   return n;
