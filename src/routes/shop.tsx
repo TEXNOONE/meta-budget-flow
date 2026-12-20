@@ -11,7 +11,7 @@ export const Route = createFileRoute("/shop")({
   head: () => ({
     meta: [
       { title: "Zinnur — onlayn do'kon" },
-      { name: "description", content: "Zinnur onlayn do'koni: tovarlarni tanlang, savatga soling va buyurtma bering." },
+      { name: "description", content: "Zinnur: maishiy kimyo va tozalov vositalari. Tanlang, savatga soling va buyurtma bering." },
       { property: "og:title", content: "Zinnur — onlayn do'kon" },
       { property: "og:description", content: "Tovarlarni tanlang, savatga soling va buyurtma bering." },
     ],

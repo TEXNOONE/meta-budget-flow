@@ -49,9 +49,12 @@ export const registerCustomer = createServerFn({ method: "POST" })
     const { data: dup } = await db.from("customers").select("user_id").eq("phone", phone).maybeSingle();
     if (dup) throw new Error("Bu raqam ro'yxatdan o'tgan. Kirish tugmasini bosing");
     const { data: u, error } = await supabaseAdmin.auth.admin.createUser({ email: customerEmail(phone), password: data.password, email_confirm: true, user_metadata: { full_name: data.name } });
-    if (error || !u.user) throw new Error(error?.message.includes("already") ? "Bu raqam ro'yxatdan o'tgan. Kirish tugmasini bosing" : "Ro'yxatdan o'tib bo'lmadi");
+    if (error || !u.user) {
+      console.error("registerCustomer createUser", error);
+      throw new Error(error?.message.includes("already") ? "Bu raqam ro'yxatdan o'tgan. Kirish tugmasini bosing" : `Ro'yxatdan o'tib bo'lmadi (${error?.message ?? "auth"})`);
+    }
     const { error: e2 } = await db.from("customers").insert({ user_id: u.user.id, name: data.name, phone });
-    if (e2) { await supabaseAdmin.auth.admin.deleteUser(u.user.id); throw new Error("Ro'yxatdan o'tib bo'lmadi"); }
+    if (e2) { console.error("registerCustomer insert", e2); await supabaseAdmin.auth.admin.deleteUser(u.user.id); throw new Error(`Ro'yxatdan o'tib bo'lmadi (${e2.message})`); }
     return { email: customerEmail(phone) };
   });
 

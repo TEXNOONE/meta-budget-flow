@@ -41,8 +41,8 @@ function Catalog() {
   return (
     <div className="space-y-6">
       <section className="rounded-3xl bg-hero border p-6 sm:p-10">
-        <h1 className="font-display text-3xl font-bold leading-tight sm:text-5xl">Zinnur — <span className="text-primary">sizga yoqadigan tovarlar</span></h1>
-        <p className="mt-3 max-w-xl text-muted-foreground">Tanlang, savatga soling va buyurtma bering. To'lov hozircha tovarni qabul qilganda naqd.</p>
+        <h1 className="font-display text-3xl font-bold leading-tight sm:text-5xl">Zinnur — <span className="text-primary">uyingiz uchun tozalov vositalari</span></h1>
+        <p className="mt-3 max-w-xl text-muted-foreground">Maishiy kimyo: kir yuvish, idish yuvish, tozalash va gigiena vositalari. Tanlang, savatga soling va buyurtma bering. To'lov tovarni qabul qilganda naqd.</p>
         {cat.data?.shop && (cat.data.shop.phone || cat.data.shop.address) && (
           <p className="mt-3 text-sm text-muted-foreground">{cat.data.shop.address && <>📍 {cat.data.shop.address} </>}{cat.data.shop.phone && <>· 📞 {cat.data.shop.phone}</>}</p>
         )}
@@ -51,7 +51,7 @@ function Catalog() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tovar yoki brend qidirish" className="h-11 rounded-xl bg-card pl-9" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kir yuvish kukuni, idish yuvish, tozalagich…" className="h-11 rounded-xl bg-card pl-9" />
         </div>
         <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Saralash" className="h-11 rounded-xl border bg-card px-3 text-sm">
           <option value="name">Nomi bo'yicha</option>
