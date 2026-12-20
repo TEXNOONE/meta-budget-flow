@@ -12,6 +12,9 @@ import { fmtUZS } from "@/lib/brand";
 import { useCart } from "@/lib/cart";
 import { notifyWebOrder, shopCatalog } from "@/lib/shop.functions";
 import { useCustomer } from "@/components/shop/useCustomer";
+import { REGIONS, districtsOf } from "@/lib/uz-regions";
+import { normalizePhone } from "@/lib/phone";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/shop/checkout")({ component: Checkout });
 
@@ -23,7 +26,10 @@ function Checkout() {
   const notify = useServerFn(notifyWebOrder);
   const cat = useQuery({ queryKey: ["shop-catalog"], queryFn: () => shopCatalog(), staleTime: 30_000 });
   const [delivery, setDelivery] = useState<"delivery" | "pickup">("delivery");
+  const [region, setRegion] = useState("");
+  const [district, setDistrict] = useState("");
   const [address, setAddress] = useState("");
+  const [phone2, setPhone2] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const byId = useMemo(() => new Map((cat.data?.products ?? []).map((p) => [p.id, p])), [cat.data]);
@@ -37,9 +43,14 @@ function Checkout() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rows.length) return;
+    let p2: string | null = null;
+    if (phone2.trim()) {
+      p2 = normalizePhone(phone2);
+      if (!p2 || !/^\+998\d{9}$/.test(p2)) { toast.error("Qo'shimcha raqam noto'g'ri. Misol: 90 123 45 67"); return; }
+    }
     setBusy(true);
     const { data, error } = await (supabase as any).rpc("place_web_order", {
-      _items: rows.map((r) => ({ product_id: r.p.id, qty: r.qty })), _delivery: delivery, _address: delivery === "delivery" ? address : null, _note: note || null,
+      _items: rows.map((r) => ({ product_id: r.p.id, qty: r.qty })), _delivery: delivery, _region: delivery === "delivery" ? region : null, _district: delivery === "delivery" ? district : null, _address: delivery === "delivery" ? address : null, _phone2: p2, _note: note || null,
     });
     setBusy(false);
     if (error) { toast.error(error.message || "Buyurtmani yuborib bo'lmadi"); qc.invalidateQueries({ queryKey: ["shop-catalog"] }); return; }
@@ -75,8 +86,22 @@ function Checkout() {
           ))}
         </div>
         {delivery === "delivery" && (
-          <div className="space-y-1.5"><Label htmlFor="address">Yetkazish manzili</Label><Textarea id="address" required minLength={5} maxLength={300} rows={2} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Shahar, mahalla, ko'cha, uy, mo'ljal" className="rounded-xl" /></div>
+          <div className="space-y-4">
+            <p className="text-xs text-muted-foreground">Yetkazib berish faqat O'zbekiston ichida.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5"><Label htmlFor="region">Viloyat</Label>
+                <select id="region" required value={region} onChange={(e) => { setRegion(e.target.value); setDistrict(""); }} className="h-11 w-full rounded-xl border bg-card px-3 text-sm">
+                  <option value="">Tanlang</option>{REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select></div>
+              <div className="space-y-1.5"><Label htmlFor="district">Shahar / tuman</Label>
+                <select id="district" required disabled={!region} value={district} onChange={(e) => setDistrict(e.target.value)} className="h-11 w-full rounded-xl border bg-card px-3 text-sm disabled:opacity-60">
+                  <option value="">{region ? "Tanlang" : "Avval viloyatni tanlang"}</option>{districtsOf(region).map((d) => <option key={d} value={d}>{d}</option>)}
+                </select></div>
+            </div>
+            <div className="space-y-1.5"><Label htmlFor="address">Uy manzili</Label><Textarea id="address" required minLength={5} maxLength={300} rows={2} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Mahalla, ko'cha, uy, xonadon, mo'ljal" className="rounded-xl" /></div>
+          </div>
         )}
+        <div className="space-y-1.5"><Label htmlFor="phone2">Qo'shimcha telefon raqam (ixtiyoriy)</Label><Input id="phone2" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={phone2} onChange={(e) => setPhone2(e.target.value)} placeholder="+998 90 123 45 67" className="h-11 rounded-xl" /></div>
         <div className="space-y-1.5"><Label htmlFor="note">Izoh (ixtiyoriy)</Label><Textarea id="note" maxLength={500} rows={2} value={note} onChange={(e) => setNote(e.target.value)} className="rounded-xl" /></div>
       </section>
       <section className="rounded-2xl border bg-card p-4 sm:p-6">

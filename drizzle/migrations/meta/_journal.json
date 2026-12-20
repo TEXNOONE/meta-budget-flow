@@ -169,6 +169,13 @@
       "when": 1796036400000,
       "tag": "0023_web_order_no_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796122800000,
+      "tag": "0024_web_order_address",
+      "breakpoints": true
     }
   ]
 }
