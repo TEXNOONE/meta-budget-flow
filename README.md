@@ -22,7 +22,7 @@ Server (hosting env): `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERV
 
 `bun run build` Nitro bilan quriladi. Standart preset — Node server (`node .output/server/index.mjs`). Boshqa platforma uchun: `NITRO_PRESET=cloudflare-module bun run build` (yoki `vercel`, `netlify`).
 
-Cron: har kuni 03:30 UTC (kunlik PDF) va 05:00 UTC (filial vitrinasi) `GET/POST /api/public/telegram/cron` ni `CRON_SECRET` bilan chaqiring (masalan, hosting cron'i yoki GitHub Actions).
+Cron: `deploy/setup.sh` VPS uchun cron yozuvlarini o'zi qo'yadi (body: `{"kind":"daily"}` va `{"kind":"showcase"}`).
 
 ## Docs
 
