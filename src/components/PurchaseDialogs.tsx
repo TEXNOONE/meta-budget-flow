@@ -69,7 +69,7 @@ export function PurchaseForm({ from, copy, supplier, suppliers, rate, history, o
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="grid-cols-1 max-h-[92vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{editId && from ? `Buyurtma №${from.number}` : "Yangi xarid"}</DialogTitle>
           <DialogDescription>Tovar hali kelmagan bo'lsa buyurtma qilib saqlang, kelgan bo'lsa omborga qabul qiling.</DialogDescription>
@@ -174,7 +174,7 @@ export function PurchaseView({ p, supplier, isOwner, onCopy, onClose }: { p: Pur
   const own = Number(p.paid ?? p.total) + (pays.data ?? []).filter((d) => d.supplier_id).reduce((a, d) => a + (d.kind === "out" ? 1 : -1) * Number(d.amount), 0);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="grid-cols-1 max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Xarid №{p.number} — {supplier}</DialogTitle>
           <DialogDescription>{p.date} · kurs {fmtNum(Number(p.rate))} · {posted ? "Omborga qabul qilingan" : "Bekor qilingan"}{p.note ? ` · ${p.note}` : ""}</DialogDescription>

@@ -52,7 +52,7 @@ export function SupplierForm({ s, all, onClose }: { s: Supplier | null; all: Sup
   });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="grid-cols-1 max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>{s ? "Ta'minotchini tahrirlash" : "Yangi ta'minotchi"}</DialogTitle><DialogDescription>Faqat nomi majburiy, qolganini keyin to'ldirsangiz ham bo'ladi.</DialogDescription></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2"><Label htmlFor="s-name">Kompaniya nomi</Label><Input id="s-name" value={name} onChange={(e) => { setName(e.target.value); setDup(""); }} /></div>
@@ -130,7 +130,7 @@ export function SupplierCard({ s, isOwner, onEdit, onClose }: { s: Supplier; isO
   });
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="grid-cols-1 max-h-[92vh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{s.name}{s.archived && " (arxivda)"}</DialogTitle>
           <DialogDescription>{[s.group_name, s.contact_person, s.phone].filter(Boolean).join(" · ") || `${s.count} ta xarid`}</DialogDescription>
