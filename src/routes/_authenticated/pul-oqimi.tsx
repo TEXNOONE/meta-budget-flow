@@ -1,124 +1,123 @@
 import { TelegramSections, PAGE_REPORTS } from "@/components/TelegramChannels";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { FinancialLoadError } from "@/components/FinancialLoadError";
-import { Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
-import { notifyEvent } from "@/lib/telegram.functions";
-import { DocPdf } from "@/components/DocPdf";
+import { ArrowLeftRight, Download, Minus, Plus, Search } from "lucide-react";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { BranchPick, CURRENCIES, Panel, Pick, Table, errMsg, useBranches, useRate } from "@/components/erp";
+import { CashForm, CashView, TransferForm, sumText, type CashCtx, type Doc } from "@/components/CashDialogs";
+import { FlowTab, LogTab, PlansTab, usePlans } from "@/components/CashTabs";
+import { Pick, Table, allRows, errMsg, useBranches, useRate } from "@/components/erp";
 import { fmtMoney, fmtUSD, fmtUZS } from "@/lib/brand";
-import { CASH_CATEGORIES } from "@/lib/erp";
+import { ACCOUNTS, ACCOUNT_LABEL, accountOf, catLabel, periodRange, toCsv, totals, type Period } from "@/lib/cash";
+import { TRANSFER } from "@/lib/erp";
 import { depositQuery } from "@/lib/deposit";
+import { tashkentToday } from "@/lib/purchase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/pul-oqimi")({
-  head: () => ({ meta: [{ title: "Pul oqimi — MTG" }, { name: "description", content: "Kirim, chiqim va markaziy depozitning naqd va karta balansi." }, { property: "og:title", content: "Pul oqimi — MTG" }, { property: "og:description", content: "So'm va dollardagi depozit, kirim hamda chiqimlar." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Pul oqimi — MTG" }, { name: "description", content: "Kirim, chiqim, ko'chirish va rejadagi to'lovlar." }] }),
   loader: async ({ context }) => { await context.queryClient.ensureQueryData(depositQuery); },
   component: Page,
   errorComponent: FinancialLoadError,
   notFoundComponent: () => <p>Pul oqimi hisoboti topilmadi.</p>,
 });
 
+const PAGE = 100;
+const NO_FILTER = { q: "", kind: "all", category: "all", account: "all", place: "all", period: "all" as Period, from: "", to: "" };
+const timeOf = (d: Doc) => { const t = new Date(new Date(d.created_at).getTime() + 5 * 3600e3).toISOString(); return t.slice(0, 10) === d.date ? t.slice(11, 16) : ""; };
+
 function Page() {
   const me = useMe().data;
-  const qc = useQueryClient();
-  const notify = useServerFn(notifyEvent);
-  const rate = useRate().data ?? 12800;
-  const branches = useBranches();
-  const isBranch = me?.role === "cashier" || me?.role === "branch_manager";
-  const docs = useQuery({ queryKey: ["cash_docs"], queryFn: async () => (await supabase.from("cash_docs").select("*").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(500)).data ?? [] });
-  const deposit = useSuspenseQuery(depositQuery);
-  const emps = useQuery({ queryKey: ["employees"], enabled: !isBranch, queryFn: async () => (await supabase.from("employees").select("id,name").order("is_owner", { ascending: false }).order("name")).data ?? [] });
-  const sups = useQuery({ queryKey: ["supplier-names"], enabled: !isBranch, queryFn: async () => (await supabase.rpc("supplier_names")).data ?? [] });
-  const [flt, setFlt] = useState({ kind: "", category: "", month: "", from: "", to: "" });
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ supplier: "", employee: "", kind: "out", category: "xarajat", currency: "UZS", amount: "", branch: "", date: new Date().toISOString().slice(0, 10), note: "" });
-  const save = useMutation({
-    mutationFn: async () => {
-      const amount = Number(f.amount);
-      if (!(amount > 0)) throw new Error("Summani kiriting");
-      const pay = f.category === "ish haqi";
-      if (pay && !f.employee) throw new Error("Kimga berilganini tanlang");
-      const sup = f.category === "xarid" && !isBranch;
-      if (sup && f.kind === "out" && !f.supplier) throw new Error("Ta'minotchini tanlang");
-      const needPlace = ["ijara", "kommunal"].includes(f.category) && !isBranch;
-      if (needPlace && !f.branch) throw new Error("Filial yoki markaziy omborni tanlang");
-      const { data: doc, error } = await supabase.from("cash_docs").insert({ employee_id: pay ? f.employee : null, supplier_id: sup && f.supplier ? f.supplier : null, kind: f.kind, category: f.category, currency: f.currency, amount, branch_id: isBranch ? me?.branchId ?? null : needPlace ? f.branch : null, date: f.date, note: f.note || null }).select("id").single();
-      if (error) throw error;
-      notify({ data: { kind: "cash_doc", id: doc.id } }).catch(() => {});
-    },
-    onSuccess: () => { qc.invalidateQueries(); setOpen(false); toast.success("Hujjat saqlandi"); },
-    onError: (e) => toast.error(errMsg(e)),
-  });
-  const del = useMutation({
-    mutationFn: async (id: string) => { const { error } = await supabase.from("cash_docs").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => qc.invalidateQueries(),
-    onError: (e) => toast.error(errMsg(e)),
-  });
-  const allRows = docs.data ?? [];
-  const rows = allRows.filter((d) => (!flt.kind || d.kind === flt.kind) && (!flt.category || d.category === flt.category) && (!flt.month || d.date.slice(0, 7) === flt.month) && (!flt.from || d.date >= flt.from) && (!flt.to || d.date <= flt.to));
-  const catLabel = (c: string) => (c === "investitsiya" ? "depozitdan sarf (jihoz, peshtaxta…)" : c === "xarid" ? "ta'minotchi" : c === "kommunal" ? "kommunal to'lovlar" : c);
-  const sName = new Map((sups.data ?? []).map((x) => [x.id, x.name]));
-  const bal = deposit.data ?? { uzs: 0, usd: 0, cash_uzs: 0, card_uzs: 0 };
-  const bName = new Map((branches.data ?? []).map((b) => [b.id, b.name]));
-  const totIn = rows.filter((d) => d.kind === "in").reduce((x, d) => x + (d.currency === "USD" ? Number(d.amount) * rate : Number(d.amount)), 0);
-  const totOut = rows.filter((d) => d.kind === "out").reduce((x, d) => x + (d.currency === "USD" ? Number(d.amount) * rate : Number(d.amount)), 0);
+  const isBranch = me?.role === "cashier" || me?.role === "branch_manager", isMgr = !!me?.isMgr;
+  const rate = useRate().data ?? 0;
+  const branches = useBranches().data;
+  const deposit = useSuspenseQuery(depositQuery).data;
+  const docsQ = useQuery({ queryKey: ["cash_docs"], enabled: !!me, queryFn: () => allRows((a, b) => supabase.from("cash_docs").select("*").order("date", { ascending: false }).order("number", { ascending: false }).range(a, b)) });
+  const emps = useQuery({ queryKey: ["employees"], enabled: !!me && !isBranch, queryFn: async () => { const { data, error } = await supabase.from("employees").select("id,name").order("is_owner", { ascending: false }).order("name"); if (error) throw error; return data; } }).data;
+  const sups = useQuery({ queryKey: ["supplier-names"], enabled: isMgr, queryFn: async () => { const { data, error } = await supabase.rpc("supplier_names"); if (error) throw error; return data; } }).data;
+  const people = useQuery({ queryKey: ["people"], enabled: isMgr, queryFn: async () => new Map(((await supabase.from("profiles").select("id, full_name, email")).data ?? []).map((p) => [p.id, p.full_name || p.email || ""])) }).data;
+  const plans = usePlans(!!me && !isBranch).data ?? [];
+  const [tab, setTab] = useState<"docs" | "flow" | "plans" | "log">("docs");
+  const [flt, setFlt] = useState(NO_FILTER);
+  const [limit, setLimit] = useState(PAGE);
+  const [form, setForm] = useState<{ kind: "in" | "out"; id?: string } | null>(null);
+  const [move, setMove] = useState(false);
+  const [view, setView] = useState<string | null>(null);
+  const filter = (x: Partial<typeof flt>) => { setFlt({ ...flt, ...x }); setLimit(PAGE); };
+
+  const centralId = (branches ?? []).find((b) => b.is_central)?.id ?? null;
+  const docs = useMemo<Doc[]>(() => {
+    const sup = new Map((sups ?? []).map((x) => [x.id, x.name])), emp = new Map((emps ?? []).map((x) => [x.id, x.name])), br = new Map((branches ?? []).map((x) => [x.id, x.name]));
+    return (docsQ.data ?? []).map((d) => ({ ...d, amount: Number(d.amount), who: (d.supplier_id && sup.get(d.supplier_id)) || (d.employee_id && emp.get(d.employee_id)) || d.party || "", place: br.get(d.branch_id ?? d.for_branch_id ?? "") ?? "" }));
+  }, [docsQ.data, sups, emps, branches]);
+  const ctx: CashCtx = {
+    isOwner: !!me?.isOwner, isMgr, branchId: isBranch ? (me?.branchId ?? "") : null, rate, docs,
+    suppliers: (sups ?? []).filter((s) => !s.archived), employees: emps ?? [], branches: branches ?? [], parties: [...new Set(docs.map((d) => d.party).filter((p): p is string => !!p))].sort(),
+    balance: { cash: Number(deposit.cash_uzs), card: Number(deposit.card_uzs), usd: Number(deposit.usd) },
+  };
+  const range = flt.period === "custom" ? { from: flt.from, to: flt.to } : periodRange(flt.period, tashkentToday());
+  const s = flt.q.trim().toLowerCase();
+  const rows = docs.filter((d) =>
+    (flt.kind === "all" || (flt.kind === "move" ? d.category === TRANSFER : d.kind === flt.kind && d.category !== TRANSFER)) && (flt.category === "all" || d.category === flt.category) && (flt.account === "all" || (accountOf(d) === flt.account && (!d.branch_id || d.branch_id === centralId))) &&
+    (flt.place === "all" || (d.branch_id ?? d.for_branch_id) === flt.place) && (!range.from || d.date >= range.from) && (!range.to || d.date <= range.to) &&
+    (!s || String(d.number) === s.replace("№", "") || [d.who, d.note, d.category, catLabel(d.category, d.kind), String(d.amount)].some((v) => v?.toLowerCase().includes(s))));
+  const t = totals(rows), overdue = plans.filter((p) => p.due_date <= tashkentToday()).length;
+  const cats = [...new Set(docs.map((d) => d.category))].sort();
+  const hisob = (d: Doc) => (d.branch_id && d.branch_id !== centralId ? `${d.place} kassasi` : ACCOUNT_LABEL[accountOf(d)]);
+  const exportCsv = () => {
+    const csv = toCsv([["№", "Sana", "Turi", "Kategoriya", "Kim", "Hisob", "Valyuta", "Kirim", "Chiqim", "Filial", "Izoh"], ...rows.map((d) => [d.number, d.date, d.category === TRANSFER ? "Ko'chirish" : d.kind === "in" ? "Kirim" : "Chiqim", catLabel(d.category, d.kind), d.who, hisob(d), d.currency, d.kind === "in" ? d.amount : null, d.kind === "out" ? d.amount : null, d.place, d.note])]);
+    const a = document.createElement("a"), url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.href = url; a.download = `Pul_oqimi_${tashkentToday()}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  const opened = docs.find((d) => d.id === view), edited = docs.find((d) => d.id === form?.id);
+  const tabs = [["docs", "To'lovlar"], ...(isBranch ? [] : [["flow", "Oylar bo'yicha"], ["plans", "Rejadagi to'lovlar"]]), ...(isMgr ? [["log", "O'zgarishlar tarixi"]] : [])] as [typeof tab, string][];
   return (
-    <AppShell title="Pul oqimi" roles={["owner", "seo", "accountant", "branch_manager", "cashier"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Kirim / chiqim</Button>}>
+    <AppShell title="Pul oqimi" roles={["owner", "seo", "accountant", "branch_manager", "cashier"]} actions={<div className="flex flex-wrap gap-2">
+      <Button variant="hero" disabled={!docsQ.isSuccess} onClick={() => setForm({ kind: "in" })}><Plus /> Kirim</Button><Button variant="ink" disabled={!docsQ.isSuccess} onClick={() => setForm({ kind: "out" })}><Minus /> Chiqim</Button>
+      {!isBranch && <Button variant="outline" disabled={!docsQ.isSuccess} onClick={() => setMove(true)}><ArrowLeftRight /> Ko'chirish / ayirboshlash</Button>}</div>}>
       {!isBranch && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-3">
-          <Stat label="Jami kirim" value={fmtUZS(totIn)} hint="Hujjatlar bo'yicha (so'mda)" />
-          <Stat label="Jami chiqim" value={fmtUZS(totOut)} hint="Hujjatlar bo'yicha (so'mda)" />
-          <Stat accent label="Umumiy kassa qoldig'i" value={fmtUZS(Number(bal.uzs) + Number(bal.usd) * rate)} hint={`${fmtUZS(Number(bal.uzs))} + ${fmtUSD(Number(bal.usd))} · naqd ${fmtUZS(Number(bal.cash_uzs))} · karta ${fmtUZS(Number(bal.card_uzs))}`} />
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label="Naqd so'm" value={fmtUZS(ctx.balance.cash)} /><Stat label="Karta so'm" value={fmtUZS(ctx.balance.card)} /><Stat label="Dollar" value={fmtUSD(ctx.balance.usd)} hint={rate ? `≈ ${fmtUZS(ctx.balance.usd * rate)}` : undefined} />
+          <Stat accent label="Markaziy hisobda jami" value={fmtUZS(ctx.balance.cash + ctx.balance.card + ctx.balance.usd * rate)} hint={`kurs ${fmtUZS(rate)}`} />
         </div>
       )}
-      <div className="mb-4 flex flex-wrap items-end gap-2">
-        <div><Label>Turi</Label><Pick value={flt.kind || "all"} onChange={(v) => setFlt({ ...flt, kind: v === "all" ? "" : v })} options={[{ value: "all", label: "Hammasi" }, { value: "in", label: "Kirim" }, { value: "out", label: "Chiqim" }]} /></div>
-        <div><Label>Kategoriya</Label><Pick value={flt.category || "all"} onChange={(v) => setFlt({ ...flt, category: v === "all" ? "" : v })} options={[{ value: "all", label: "Barcha turlar" }, ...CASH_CATEGORIES.map((c) => ({ value: c, label: catLabel(c) }))]} /></div>
-        <div><Label>Oy</Label><Input type="month" className="w-40" value={flt.month} onChange={(e) => setFlt({ ...flt, month: e.target.value })} /></div>
-        <div><Label>Sanadan</Label><Input type="date" className="w-40" value={flt.from} onChange={(e) => setFlt({ ...flt, from: e.target.value })} /></div>
-        <div><Label>Sanagacha</Label><Input type="date" className="w-40" value={flt.to} onChange={(e) => setFlt({ ...flt, to: e.target.value })} /></div>
-        <Button variant="ghost" onClick={() => setFlt({ kind: "", category: "", month: "", from: "", to: "" })}>Tozalash</Button>
-      </div>
-      <Table head={["Sana", "Turi", "Kategoriya", "Summa", "Filial", "Izoh", ""]} empty={rows.length === 0}>
-        {rows.map((d) => (
-          <tr key={d.id} className="border-t">
-            <td className="p-3 text-xs">{d.date}</td>
-            <td className="p-3"><span className={`rounded px-2 py-0.5 text-xs font-semibold ${d.kind === "in" ? "bg-primary-soft text-primary" : "bg-muted"}`}>{d.kind === "in" ? "Kirim" : "Chiqim"}</span></td>
-            <td className="p-3 text-xs">{d.receipt_id ? `Filialdan qabul · ${d.payment === "card" ? "karta" : "naqd"}` : d.category === "investitsiya" ? (d.kind === "in" ? "Investitsiya kiritildi" : "Depozitdan sarf") : catLabel(d.category)}{d.supplier_id && sName.get(d.supplier_id) ? ` · ${sName.get(d.supplier_id)}` : ""}</td>
-            <td className="p-3 font-semibold">{d.kind === "in" ? "+" : "−"}{fmtMoney(Number(d.amount), d.currency)}</td>
-            <td className="p-3 text-xs">{d.branch_id ? bName.get(d.branch_id) : "Markaz"}</td>
-            <td className="p-3 text-xs text-muted-foreground">{d.employee_id && <span className="font-semibold text-foreground">{(emps.data ?? []).find((e) => e.id === d.employee_id)?.name} · </span>}{d.note ?? "—"}</td>
-            <td className="p-3 whitespace-nowrap"><DocPdf kind="cash_doc" id={d.id} />{me?.isOwner && !d.receipt_id && <Button size="icon" variant="ghost" onClick={() => confirm("O'chirilsinmi?") && del.mutate(d.id)}><Trash2 /></Button>}</td>
-          </tr>
-        ))}
-      </Table>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Kirim / chiqim hujjati</DialogTitle></DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label>Turi</Label><Pick value={f.kind} onChange={(v) => setF({ ...f, kind: v })} options={[{ value: "in", label: "Kirim" }, { value: "out", label: "Chiqim" }]} /></div>
-            <div><Label>Kategoriya</Label><Pick value={f.category} onChange={(v) => setF({ ...f, category: v })} options={CASH_CATEGORIES.filter((c) => !isBranch || (c !== "ish haqi" && c !== "xarid")).map((c) => ({ value: c, label: catLabel(c) }))} /></div>
-            {f.category === "ish haqi" && <div className="col-span-2"><Label>Kimga berildi</Label><Pick value={f.employee} onChange={(v) => setF({ ...f, employee: v })} options={(emps.data ?? []).map((e) => ({ value: e.id, label: e.name }))} placeholder="Xodimni tanlang" className="w-full" /></div>}
-            <div><Label>Valyuta</Label><Pick value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={CURRENCIES} /></div>
-            <div><Label>Summa</Label><Input type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
-            <div><Label>Sana</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-            {!isBranch && f.category === "xarid" && <div className="col-span-2"><Label>Ta'minotchi</Label><Pick value={f.supplier} onChange={(v) => setF({ ...f, supplier: v })} options={(sups.data ?? []).filter((x) => !x.archived).map((x) => ({ value: x.id, label: x.name }))} placeholder="Ta'minotchini tanlang" className="w-full" /></div>}
-            {!isBranch && ["ijara", "kommunal"].includes(f.category) && <div><Label>Filial yoki markaziy ombor</Label><BranchPick value={f.branch} onChange={(v) => setF({ ...f, branch: v })} className="w-full" /></div>}
-            {!isBranch && <p className="col-span-2 text-xs text-muted-foreground">Hujjat umumiy kassadan yoziladi.</p>}
-            <div className="col-span-2"><Label>Izoh</Label><Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
+      {(ctx.balance.cash < -0.005 || ctx.balance.card < -0.005 || ctx.balance.usd < -0.005) && !isBranch && <p className="mb-4 rounded-xl bg-red-100 p-3 text-sm text-red-900">Hisob minusda: biror kirim yozilmagan yoki pul boshqa hisobdan chiqqan. Kerak bo'lsa, "Ko'chirish" bilan to'g'rilang.</p>}
+      {tabs.length > 1 && <div className="mb-4 flex gap-1 overflow-x-auto border-b">{tabs.map(([k, l]) => <button key={k} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`} onClick={() => setTab(k)}>{l}{k === "plans" && overdue > 0 && <span className="ml-1.5 rounded-full bg-destructive px-1.5 py-0.5 text-xs text-white">{overdue}</span>}</button>)}</div>}
+      {docsQ.isError ? (
+        <div className="rounded-2xl border border-destructive/40 bg-card p-6 text-sm"><p className="font-semibold text-destructive">Pul hujjatlari yuklanmadi</p><p className="mb-3 text-muted-foreground">{errMsg(docsQ.error)}</p><Button variant="outline" size="sm" onClick={() => void docsQ.refetch()}>Qayta urinish</Button></div>
+      ) : !docsQ.isSuccess ? <p className="p-8 text-center text-muted-foreground">Yuklanmoqda…</p>
+        : tab === "flow" ? <FlowTab ctx={ctx} central={docs.filter((d) => !d.branch_id || d.branch_id === centralId)} /> : tab === "plans" ? <PlansTab ctx={ctx} /> : tab === "log" ? <LogTab people={people ?? new Map()} /> : <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" aria-label="Qidirish" placeholder="Raqam, kim, izoh, summa" value={flt.q} onChange={(e) => filter({ q: e.target.value })} /></div>
+            <Pick className="w-36" value={flt.period} onChange={(v) => filter({ period: v as Period })} options={[{ value: "all", label: "Hamma vaqt" }, { value: "today", label: "Bugun" }, { value: "month", label: "Shu oy" }, { value: "prev", label: "O'tgan oy" }, { value: "custom", label: "Sana tanlash" }]} />
+            {flt.period === "custom" && <><Input className="w-40" type="date" aria-label="Sanadan" value={flt.from} onChange={(e) => filter({ from: e.target.value })} /><Input className="w-40" type="date" aria-label="Sanagacha" value={flt.to} onChange={(e) => filter({ to: e.target.value })} /></>}
+            <Pick className="w-36" value={flt.kind} onChange={(kind) => filter({ kind })} options={[{ value: "all", label: "Hammasi" }, { value: "in", label: "Kirim" }, { value: "out", label: "Chiqim" }, ...(isBranch ? [] : [{ value: "move", label: "Ko'chirish" }])]} />
+            <Pick className="w-44" value={flt.category} onChange={(category) => filter({ category })} options={[{ value: "all", label: "Hamma turi" }, ...cats.map((c) => ({ value: c, label: c === "xarid" ? "ta'minotchi" : c }))]} />
+            {!isBranch && <><Pick className="w-36" value={flt.account} onChange={(account) => filter({ account })} options={[{ value: "all", label: "Hamma hisob" }, ...ACCOUNTS]} /><Pick className="w-40" value={flt.place} onChange={(place) => filter({ place })} options={[{ value: "all", label: "Hamma filial" }, ...(branches ?? []).map((b) => ({ value: b.id, label: b.name }))]} /></>}
+            {JSON.stringify(flt) !== JSON.stringify(NO_FILTER) && <Button variant="ghost" size="sm" onClick={() => filter(NO_FILTER)}>Tozalash</Button>}
+            <Button variant="outline" size="sm" className="ml-auto" disabled={!rows.length} onClick={exportCsv}><Download /> Excel</Button>
           </div>
-          <DialogFooter><Button variant="hero" disabled={save.isPending} onClick={() => save.mutate()}>Saqlash</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <Table head={["№", "Vaqt", "Turi", "Kim", "Hisob", <span key="i" className="block text-right">Kirim</span>, <span key="o" className="block text-right">Chiqim</span>, "Izoh"]} empty={!rows.length}>
+            {rows.slice(0, limit).map((d) => (
+              <tr key={d.id} className="cursor-pointer border-t hover:bg-muted/40" onClick={() => setView(d.id)}>
+                <td className="p-3"><button className="font-semibold text-primary underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); setView(d.id); }}>{d.number}</button></td>
+                <td className="whitespace-nowrap p-3 text-xs">{d.date} {timeOf(d)}</td>
+                <td className="p-3 text-sm">{catLabel(d.category, d.kind)}{d.place && !(d.branch_id && d.branch_id !== centralId) && <p className="text-xs text-muted-foreground">{d.place}</p>}</td>
+                <td className="p-3 font-medium">{d.who || "—"}</td><td className="whitespace-nowrap p-3 text-xs">{hisob(d)}</td>
+                <td className="whitespace-nowrap p-3 text-right font-semibold text-emerald-700">{d.kind === "in" && fmtMoney(d.amount, d.currency)}</td><td className="whitespace-nowrap p-3 text-right font-semibold">{d.kind === "out" && fmtMoney(d.amount, d.currency)}</td>
+                <td className="max-w-56 truncate p-3 text-xs text-muted-foreground">{d.note ?? ""}</td>
+              </tr>
+            ))}
+            {rows.length > 0 && <tr className="border-t bg-muted/60 font-bold"><td className="p-3" colSpan={5}>Jami: {rows.length} ta hujjat{rows.some((d) => d.category === TRANSFER) && <span className="text-xs font-normal text-muted-foreground"> (ko'chirishlar qo'shilmagan)</span>}</td><td className="p-3 text-right text-emerald-700">{sumText(t.in)}</td><td className="p-3 text-right">{sumText(t.out)}</td><td /></tr>}
+          </Table>
+          {rows.length > limit && <Button className="mt-3" variant="outline" size="sm" onClick={() => setLimit(limit + PAGE)}>Yana ko'rsatish ({rows.length - limit})</Button>}
+        </>}
+      {form && (!form.id || edited) && <CashForm key={form.id ?? form.kind} kind={form.kind} {...(edited ? { doc: edited } : {})} ctx={ctx} onClose={() => setForm(null)} />}
+      {move && <TransferForm ctx={ctx} onClose={() => setMove(false)} />}
+      {opened && !form && <CashView key={opened.id} d={opened} ctx={ctx} onEdit={() => { setView(null); setForm({ kind: opened.kind === "in" ? "in" : "out", id: opened.id }); }} onClose={() => setView(null)} />}
       <div className="mt-6"><TelegramSections reports={PAGE_REPORTS.cash} /></div>
     </AppShell>
   );

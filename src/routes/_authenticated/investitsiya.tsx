@@ -37,7 +37,7 @@ function Page() {
   });
   const del = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("investments").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["investments"] }),
+    onSuccess: () => qc.invalidateQueries(),
     onError: (e) => toast.error(errMsg(e)),
   });
   const rows = list.data ?? [];
@@ -65,7 +65,7 @@ function Page() {
             <td className="p-3 text-xs">{r.date}</td>
             <td className="p-3 font-semibold">{fmtUSD(Number(r.amount_usd))}</td>
             <td className="p-3 text-xs text-muted-foreground">{r.note ?? "—"}</td>
-            <td className="p-3">{me?.isOwner && <Button size="icon" variant="ghost" onClick={() => confirm("O'chirilsinmi?") && del.mutate(r.id)}><Trash2 /></Button>}</td>
+            <td className="p-3">{me?.isOwner && <Button size="icon" variant="ghost" onClick={() => confirm("Sarmoya o'chirilsinmi? Shu summa depozitdan ham ayiriladi.") && del.mutate(r.id)}><Trash2 /></Button>}</td>
           </tr>
         ))}
       </Table></div>

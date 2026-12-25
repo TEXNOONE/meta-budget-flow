@@ -197,6 +197,20 @@
       "when": 1798224000000,
       "tag": "0027_products_and_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798225000000,
+      "tag": "0028_inventory_counting",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798226000000,
+      "tag": "0029_cash_flow",
+      "breakpoints": true
     }
   ]
 }

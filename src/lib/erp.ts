@@ -16,9 +16,10 @@ export const canSeeCost = (r: Role | null | undefined) => r === "owner" || r ===
 /** Only the owner may edit or delete records. */
 export const canEdit = (r: Role | null | undefined) => r === "owner";
 
-export const CASH_CATEGORIES = ["savdo tushumi", "xarajat", "ijara", "kommunal", "transport", "ish haqi", "xarid", "soliq", "investitsiya", "boshqa"] as const;
+/** Money moved between own accounts or exchanged: neither income nor expense. */
+export const TRANSFER = "ko'chirish";
 /** Categories that are not operating expenses in the profit report (counted elsewhere). */
-export const NON_EXPENSE = ["xarid", "investitsiya", "ish haqi"];
+export const NON_EXPENSE = ["xarid", "investitsiya", "ish haqi", "qarz", TRANSFER];
 
 export const toUZS = (amount: number, currency: string, rate: number) => (currency === "USD" ? amount * rate : amount);
 export const toUSD = (amount: number, currency: string, rate: number) => (currency === "USD" ? amount : amount / rate);

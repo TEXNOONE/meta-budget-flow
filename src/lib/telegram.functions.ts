@@ -31,7 +31,9 @@ export const getDocPdf = createServerFn({ method: "POST" })
     const { buildEvent, buildPdf } = await import("./telegram-events.server");
     const e = await buildEvent(data.kind, data.id);
     if (!e) throw new Error("Hujjat topilmadi");
-    if (!mgr && e.createdBy && e.createdBy !== context.userId) throw new Error("Ruxsat yo'q");
+    // A count is confirmed by a manager, so its counter is let in by row access instead of authorship.
+    const own = data.kind === "inventory" ? !!(await context.supabase.from("inventories").select("id, blind").eq("id", data.id).eq("blind", false).maybeSingle()).data : !e.createdBy || e.createdBy === context.userId;
+    if (!mgr && !own) throw new Error("Ruxsat yo'q");
     const bytes = await buildPdf(e.title, e.createdAt.slice(0, 16).replace("T", " "), e.lines);
     return { base64: Buffer.from(bytes).toString("base64"), filename: `${e.title.replace(/[^A-Za-z0-9]+/g, "_")}_${e.createdAt.slice(0, 10)}.pdf` };
   });
