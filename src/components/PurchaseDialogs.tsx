@@ -35,9 +35,10 @@ export function PurchaseForm({ from, copy, supplier, suppliers, rate, history, o
   const [q, setQ] = useState("");
   const byId = useMemo(() => new Map((products.data ?? []).map((p) => [p.id, p])), [products.data]);
   const mine = useMemo(() => supplierProducts(history, f.supplier), [history, f.supplier]);
+  const active = useMemo(() => (products.data ?? []).filter((p) => !p.archived), [products.data]);
   const [tab, setTab] = useState<"mine" | "all" | null>(null); // null = the supplier's products when there are any
   const onlyMine = (tab ?? (mine.size ? "mine" : "all")) === "mine";
-  const shown = useMemo(() => catalog(products.data ?? [], mine, q, onlyMine), [products.data, mine, q, onlyMine]);
+  const shown = useMemo(() => catalog(active, mine, q, onlyMine), [active, mine, q, onlyMine]);
   const qtyOf = new Map(lines.map((l) => [l.product_id, l.qty]));
   const add = (id: string) => {
     const at = lines.findIndex((l) => l.product_id === id);
@@ -89,9 +90,9 @@ export function PurchaseForm({ from, copy, supplier, suppliers, rate, history, o
               <div className="relative min-w-52 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input className="pl-9" aria-label="Tovar qidirish" placeholder="Tovar qo'shish: nomi, artikul yoki shtrix-kod" value={q} onChange={(e) => setQ(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const hit = (products.data ?? []).find((p) => p.barcode === q.trim()) ?? (q.trim() ? shown[0] : undefined); if (hit) add(hit.id); } }} />
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const hit = active.find((p) => p.barcode === q.trim()) ?? (q.trim() ? shown[0] : undefined); if (hit) add(hit.id); } }} />
               </div>
-              {([["mine", `Shu ta'minotchi tovarlari (${mine.size})`], ["all", `Hamma tovar (${products.data?.length ?? 0})`]] as const).map(([k, l]) => (
+              {([["mine", `Shu ta'minotchi tovarlari (${mine.size})`], ["all", `Hamma tovar (${active.length})`]] as const).map(([k, l]) => (
                 <Button key={k} type="button" size="sm" variant={!q.trim() && onlyMine === (k === "mine") ? "default" : "outline"} disabled={k === "mine" && !f.supplier} onClick={() => { setTab(k); setQ(""); }}>{l}</Button>
               ))}
             </div>

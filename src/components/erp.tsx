@@ -7,7 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const useBranches = () => useQuery({ queryKey: ["branches"], queryFn: async () => (await supabase.from("branches").select("*").order("is_central", { ascending: false }).order("name")).data ?? [] });
-export const useProducts = () => useQuery({ queryKey: ["products"], queryFn: async () => (await supabase.from("products").select("*").order("name")).data ?? [] });
+/** Reads every row: the API returns at most 1000 per request. */
+export async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if ((data?.length ?? 0) < 1000) return out;
+  }
+}
+export const useProducts = () => useQuery({ queryKey: ["products"], queryFn: () => allRows((a, b) => supabase.from("products").select("*").order("name").order("id").range(a, b)) });
 export const useRate = () => useQuery({ queryKey: ["rate"], queryFn: async () => Number((await supabase.rpc("current_rate")).data ?? 12800) });
 export const useStock = (branchId: string) => useQuery({
   queryKey: ["stock", branchId], enabled: !!branchId,
@@ -62,7 +72,7 @@ export const CURRENCIES = [{ value: "UZS", label: "So'm" }, { value: "USD", labe
 export type Line = { product_id: string; qty: string; price: string };
 export function LinesEditor({ lines, setLines, withPrice, priceLabel }: { lines: Line[]; setLines: (l: Line[]) => void; withPrice?: boolean; priceLabel?: string }) {
   const p = useProducts();
-  const opts = (p.data ?? []).map((x) => ({ value: x.id, label: x.name }));
+  const opts = (p.data ?? []).filter((x) => !x.archived || lines.some((l) => l.product_id === x.id)).map((x) => ({ value: x.id, label: x.name }));
   const upd = (i: number, k: keyof Line, v: string) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
   return (
     <div className="space-y-2">
