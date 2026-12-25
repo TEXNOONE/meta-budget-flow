@@ -672,36 +672,45 @@ export type Database = {
       }
       products: {
         Row: {
+          archived: boolean
           barcode: string | null
           brand: string | null
           created_at: string
           description: string | null
+          group_name: string | null
           id: string
           images: string[]
+          min_qty: number
           name: string
           sale_price_uzs: number
           sku: string | null
           unit: string
         }
         Insert: {
+          archived?: boolean
           barcode?: string | null
           brand?: string | null
           created_at?: string
           description?: string | null
+          group_name?: string | null
           id?: string
           images?: string[]
+          min_qty?: number
           name: string
           sale_price_uzs?: number
           sku?: string | null
           unit?: string
         }
         Update: {
+          archived?: boolean
           barcode?: string | null
           brand?: string | null
           created_at?: string
           description?: string | null
+          group_name?: string | null
           id?: string
           images?: string[]
+          min_qty?: number
           name?: string
           sale_price_uzs?: number
           sku?: string | null
@@ -1470,6 +1479,7 @@ export type Database = {
         Returns: string
       }
       return_sale: { Args: { _items: Json; _sale: string }; Returns: string }
+      set_product_prices: { Args: { _items: Json }; Returns: number }
       settle_branch_shifts: {
         Args: { _date: string; _items: Json }
         Returns: string
