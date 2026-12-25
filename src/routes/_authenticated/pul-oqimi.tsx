@@ -36,7 +36,7 @@ function Page() {
   const branches = useBranches().data;
   const deposit = useSuspenseQuery(depositQuery).data;
   const docsQ = useQuery({ queryKey: ["cash_docs"], enabled: !!me, queryFn: () => allRows((a, b) => supabase.from("cash_docs").select("*, purchases(supplier_id)").order("date", { ascending: false }).order("number", { ascending: false }).range(a, b)) });
-  const emps = useQuery({ queryKey: ["employees"], enabled: !!me && !isBranch, queryFn: async () => { const { data, error } = await supabase.from("employees").select("id,name").order("is_owner", { ascending: false }).order("name"); if (error) throw error; return data; } }).data;
+  const emps = useQuery({ queryKey: ["employees", "names"], enabled: !!me && !isBranch, queryFn: async () => { const { data, error } = await supabase.from("employees").select("id,name").order("is_owner", { ascending: false }).order("name"); if (error) throw error; return data; } }).data;
   const sups = useQuery({ queryKey: ["supplier-names"], enabled: isMgr, queryFn: async () => { const { data, error } = await supabase.rpc("supplier_names"); if (error) throw error; return data; } }).data;
   const people = useQuery({ queryKey: ["people"], enabled: isMgr, queryFn: async () => new Map(((await supabase.from("profiles").select("id, full_name, email")).data ?? []).map((p) => [p.id, p.full_name || p.email || ""])) }).data;
   const plans = usePlans(!!me && !isBranch).data ?? [];
