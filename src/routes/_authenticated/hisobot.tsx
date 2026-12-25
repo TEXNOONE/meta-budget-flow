@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell, Stat } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { Panel, Table, allRows, errMsg, useProducts, useRate } from "@/components/erp";
+import { LoadError, Panel, Table, allRows, errMsg, rowsOf, useProducts, useRate } from "@/components/erp";
 import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
-import { NON_EXPENSE, TRANSFER, companyResult, countResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
+import { openTill, NON_EXPENSE, TRANSFER, companyResult, countResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { depositQuery } from "@/lib/deposit";
@@ -25,8 +25,8 @@ function Page() {
   const qc = useQueryClient();
   const [newRate, setNewRate] = useState("");
   const setRate = useMutation({
-    mutationFn: async () => { const r = Number(newRate); if (!(r > 0)) throw new Error("Kursni kiriting"); const { error } = await supabase.from("exchange_rates").insert({ rate: r }); if (error) throw error; },
-    onSuccess: () => { setNewRate(""); qc.invalidateQueries({ queryKey: ["rate"] }); toast.success("Kurs yangilandi"); },
+    mutationFn: async () => { const r = Number(newRate); if (!(r > 0)) throw new Error("Kursni kiriting"); if ((r > rate * 1.2 || r < rate * 0.8) && !confirm(`Hozirgi kurs ${fmtUZS(rate)}, siz ${fmtUZS(r)} kiritdingiz. To'g'rimi?`)) return false; const { error } = await supabase.from("exchange_rates").insert({ rate: r }); if (error) throw error; return true; },
+    onSuccess: (saved) => { if (!saved) return; setNewRate(""); qc.invalidateQueries({ queryKey: ["rate"] }); toast.success("Kurs yangilandi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const products = useProducts();
@@ -34,23 +34,23 @@ function Page() {
     queryKey: ["report-all"],
     queryFn: async () => {
       const [s, c, d, t, i, si, b, pu, pr, st, sh, sb, cn] = await Promise.all([
-        allRows((a, b) => supabase.from("sales").select("id, total_uzs, created_at, branch_id, payment").order("id").range(a, b)),
+        allRows((a, b) => supabase.from("sales").select("id, total_uzs, created_at, branch_id, payment, shift_id").order("id").range(a, b)),
         allRows((a, b) => supabase.from("sale_costs").select("sale_id, cogs_uzs").order("sale_id").range(a, b)),
-        allRows((a, b) => supabase.from("cash_docs").select("kind, category, currency, amount, date, receipt_id").neq("category", TRANSFER).order("number").range(a, b)),
-        supabase.from("timesheets").select("month, days_worked, bonus, deduction, employees(daily_rate, currency)"),
-        supabase.from("investments").select("kind, amount_usd"),
+        allRows((a, b) => supabase.from("cash_docs").select("kind, category, currency, amount, date, receipt_id, branch_id, payment, created_at").neq("category", TRANSFER).order("number").range(a, b)),
+        allRows((a, b) => supabase.from("timesheets").select("month, days_worked, bonus, deduction, employees(daily_rate, currency)").order("id").range(a, b)),
+        allRows((a, b) => supabase.from("investments").select("kind, amount_usd").order("id").range(a, b)),
         allRows((a, b) => supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs").order("id").range(a, b)),
         supabase.from("branches").select("id, name, is_central"),
-        supabase.from("purchases").select("currency, total, status, date"),
-        supabase.from("product_costs").select("product_id, cost_usd"),
-        supabase.from("stock").select("branch_id, product_id, qty"),
-        supabase.from("cash_shifts").select("id, branch_id, status, opening_cash, cash_sales, card_sales, cash_out, closing_cash, branch_receipts!left(id)"),
+        allRows((a, b) => supabase.from("purchases").select("currency, total, status, date").order("id").range(a, b)),
+        allRows((a, b) => supabase.from("product_costs").select("product_id, cost_usd").order("product_id").range(a, b)),
+        allRows((a, b) => supabase.from("stock").select("branch_id, product_id, qty").order("branch_id").order("product_id").range(a, b)),
+        allRows((a, b) => supabase.from("cash_shifts").select("id, branch_id, status, opened_at, opening_cash, cash_sales, card_sales, cash_out, closing_cash, branch_receipts!left(id)").order("id").range(a, b)),
         supabase.rpc("supplier_balances"),
         allRows((a, b) => supabase.from("inventories").select("date, inventory_items(system_qty, counted_qty, inventory_item_costs(cost_uzs))").eq("status", "posted").order("number").range(a, b)),
       ]);
       // Shifted to Tashkent time, so a sale after midnight falls into its own day and month.
       const sales = s.map((x) => ({ ...x, created_at: new Date(new Date(x.created_at).getTime() + 5 * 3600e3).toISOString() }));
-      return { counts: cn, sales, costs: c, docs: d, ts: t.data ?? [], inv: i.data ?? [], items: si, branches: b.data ?? [], purchases: pu.data ?? [], pcost: pr.data ?? [], stock: st.data ?? [], shifts: sh.data ?? [], sbal: sb.data ?? [] };
+      return { counts: cn, sales, costs: c, docs: d, ts: t, inv: i, items: si, branches: rowsOf(b), purchases: pu, pcost: pr, stock: st, shifts: sh, sbal: rowsOf(sb) };
     },
   });
   const D = data.data;
@@ -78,7 +78,7 @@ function Page() {
   const byBranch = new Map<string, { rev: number; n: number; cash: number; card: number; cogs: number }>();
   for (const x of mSales) {
     const v = byBranch.get(x.branch_id) ?? { rev: 0, n: 0, cash: 0, card: 0, cogs: 0 };
-    const t = Number(x.total_uzs); v.rev += t; v.n++; v[x.payment === "card" ? "card" : "cash"] += t; v.cogs += cogsBySale.get(x.id) ?? 0;
+    const t = Number(x.total_uzs); v.rev += t; if (t > 0) v.n++; v[x.payment === "card" ? "card" : "cash"] += t; v.cogs += cogsBySale.get(x.id) ?? 0;
     byBranch.set(x.branch_id, v);
   }
   const pc = new Map((D?.pcost ?? []).map((x) => [x.product_id, Number(x.cost_usd)]));
@@ -97,7 +97,7 @@ function Page() {
   const cashOut = [...byCat.values()].reduce((a, x) => a + x, 0);
   const mPurch = (D?.purchases ?? []).filter((x) => x.status === "posted" && x.date.slice(0, 7) === month);
   const purchUZS = mPurch.reduce((a, x) => a + toUZS(Number(x.total), x.currency, rate), 0);
-  const checks = mSales.length;
+  const checks = mSales.filter((x) => Number(x.total_uzs) > 0).length;
   const margin = mo.revenue > 0 ? ((mo.revenue - mo.cogs) / mo.revenue) * 100 : 0;
 
   const dep = useQuery(depositQuery).data;
@@ -113,7 +113,7 @@ function Page() {
   for (const x of stockRows) { const v = prodStock.get(x.product_id) ?? { qty: 0, value: 0 }; v.qty += x.qty; v.value += x.value; prodStock.set(x.product_id, v); }
   const abc = abcClasses([...byProd].map(([id, v]) => ({ id, value: v.rev, qty: v.qty })));
   const abcSum = (c: string) => abc.filter((x) => x.cls === c);
-  const till = (D?.shifts ?? []).filter((x) => !(x.branch_receipts as unknown[] | null)?.length).reduce((a, x) => a + (x.status === "open" ? Number(x.opening_cash) + Number(x.cash_sales) + Number(x.card_sales) - Number(x.cash_out) : Number(x.closing_cash ?? 0) + Number(x.card_sales)), 0);
+  const till = (D?.shifts ?? []).filter((x) => !(x.branch_receipts as unknown[] | null)?.length).reduce((a, x) => a + (x.status === "open" ? openTill(x, D?.sales ?? [], D?.docs ?? []) : Number(x.closing_cash ?? 0) + Number(x.card_sales)), 0);
   const depUSD = dep ? Number(dep.usd) + Number(dep.uzs) / rate : 0;
   const cashUSD = depUSD + till / rate;
   const supBal = (D?.sbal ?? []).reduce((a, x) => a + toUSD(Number(x.balance), x.currency, rate), 0);
@@ -137,6 +137,8 @@ function Page() {
   const row = (l: string, v: number, minus?: boolean) => <div className="flex justify-between border-b py-2 text-sm"><span>{l}</span><span className="font-semibold">{minus && v > 0 ? "−" : ""}{fmtUZS(v)}</span></div>;
   return (
     <AppShell title="Oylik hisobot" roles={["owner", "seo"]} actions={<Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-44" />}>
+      <LoadError queries={[data, products]} />
+      {data.isLoading && <p className="mb-4 text-sm text-muted-foreground">Hisobot yuklanmoqda…</p>}
       <Tabs defaultValue="fin">
       <TabsList className="mb-6 flex-wrap h-auto">
         <TabsTrigger value="fin">Moliyaviy hisobot</TabsTrigger>

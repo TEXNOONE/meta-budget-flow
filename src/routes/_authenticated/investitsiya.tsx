@@ -6,7 +6,8 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { Panel, Table, errMsg, useRate } from "@/components/erp";
+import { LoadError, Panel, Table, allRows, errMsg, useRate } from "@/components/erp";
+import { tashkentToday } from "@/lib/purchase";
 import { toUSD } from "@/lib/erp";
 import { depositQuery } from "@/lib/deposit";
 import { fmtMoney, fmtUSD, fmtUZS } from "@/lib/brand";
@@ -27,9 +28,9 @@ function Page() {
   const qc = useQueryClient();
   const rate = useRate().data ?? 12800;
   const deposit = useSuspenseQuery(depositQuery);
-  const list = useQuery({ queryKey: ["investments"], queryFn: async () => (await supabase.from("investments").select("*").eq("kind", "in").order("date", { ascending: false })).data ?? [] });
-  const spends = useQuery({ queryKey: ["cash_docs", "inv-spend"], queryFn: async () => (await supabase.from("cash_docs").select("*").eq("kind", "out").eq("category", "investitsiya").order("date", { ascending: false })).data ?? [] });
-  const [f, setF] = useState({ amount: "", note: "", date: new Date().toISOString().slice(0, 10) });
+  const list = useQuery({ queryKey: ["investments"], queryFn: () => allRows((a, b) => supabase.from("investments").select("*").eq("kind", "in").order("date", { ascending: false }).order("id").range(a, b)) });
+  const spends = useQuery({ queryKey: ["cash_docs", "inv-spend"], queryFn: () => allRows((a, b) => supabase.from("cash_docs").select("*").eq("kind", "out").eq("category", "investitsiya").order("date", { ascending: false }).order("number").range(a, b)) });
+  const [f, setF] = useState({ amount: "", note: "", date: tashkentToday() });
   const add = useMutation({
     mutationFn: async () => { const a = Number(f.amount); if (!(a > 0)) throw new Error("Summani kiriting"); const { error } = await supabase.from("investments").insert({ kind: "in", amount_usd: a, note: f.note || null, date: f.date }); if (error) throw error; },
     onSuccess: () => { setF({ ...f, amount: "", note: "" }); qc.invalidateQueries(); toast.success("Saqlandi"); },
@@ -45,6 +46,7 @@ function Page() {
   const spent = (spends.data ?? []).reduce((s, d) => s + toUSD(Number(d.amount), d.currency, rate), 0);
   return (
     <AppShell title="Investitsiya va depozit" roles={["owner", "seo"]}>
+      <LoadError queries={[list, spends]} />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat accent label="Kiritilgan investitsiya" value={fmtUSD(invested)} />
         <Stat label="Jihoz va boshqa sarflar" value={fmtUSD(spent)} />

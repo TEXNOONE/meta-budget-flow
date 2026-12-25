@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { notifyEvent } from "@/lib/telegram.functions";
 import { AppShell } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { Panel, errMsg } from "@/components/erp";
-import { fmtNum, fmtUZS } from "@/lib/brand";
+import { LoadError, Panel, errMsg } from "@/components/erp";
+import { fmtDateTime, fmtNum, fmtUZS } from "@/lib/brand";
 import { orderCode } from "@/lib/shop-format";
 import { Button } from "@/components/ui/button";
 
@@ -26,7 +26,7 @@ const TABS: { v: Status | "all"; label: string }[] = [
   { v: "new", label: "Yangi" }, { v: "confirmed", label: "Tasdiqlangan" }, { v: "delivered", label: "Topshirilgan" }, { v: "cancelled", label: "Bekor qilingan" }, { v: "all", label: "Hammasi" },
 ];
 const LABEL: Record<Status, string> = { new: "Yangi", confirmed: "Tasdiqlangan", delivered: "Topshirilgan", cancelled: "Bekor qilingan" };
-const when = (iso: string) => new Date(iso).toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent", dateStyle: "short", timeStyle: "short" });
+const when = (iso: string) => fmtDateTime(iso);
 
 function Page() {
   const qc = useQueryClient();
@@ -74,7 +74,8 @@ function Page() {
           </button>
         ))}
       </div>
-      {list.isLoading ? <p className="text-muted-foreground">Yuklanmoqda…</p> : !shown.length ? <p className="text-muted-foreground">Buyurtmalar yo'q.</p> : (
+      <LoadError queries={[list]} />
+      {list.isError && !list.data ? null : list.isLoading ? <p className="text-muted-foreground">Yuklanmoqda…</p> : !shown.length ? <p className="text-muted-foreground">Buyurtmalar yo'q.</p> : (
         <div className="grid gap-4">
           {shown.map((o) => (
             <Panel key={o.id} title={`${orderCode(o.number)} · ${o.customers?.name ?? "Mijoz"}`} actions={<span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">{LABEL[o.status]}</span>}>

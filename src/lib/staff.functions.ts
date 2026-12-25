@@ -3,6 +3,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizePhone } from "./phone";
+import { attempts } from "./attempts";
+
+const NEEDS_BRANCH = ["cashier", "branch_manager"];
+const branchFor = (role: string, branchId: string | null) => {
+  if (NEEDS_BRANCH.includes(role) && !branchId) throw new Error("Kassir va filial menejeri uchun filialni tanlang");
+  return role === "seo" ? null : branchId;
+};
+const guard = attempts();
+const LOCKED = { ok: false as const, error: "Juda ko'p urinish bo'ldi. 15 daqiqadan keyin qayta urinib ko'ring" };
 
 const ROLES = ["seo", "warehouse", "cashier", "branch_manager", "accountant"] as const;
 
@@ -40,6 +49,7 @@ export const createStaff = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data, context }) => {
     await assertOwner(context);
+    const branchId = branchFor(data.role, data.branchId);
     const phone = normalizePhone(data.phone);
     if (!phone) throw new Error("Telefon raqami noto'g'ri");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -48,10 +58,21 @@ export const createStaff = createServerFn({ method: "POST" })
     const pw = crypto.randomUUID() + crypto.randomUUID();
     const { data: u, error } = await supabaseAdmin.auth.admin.createUser({ email: data.email.toLowerCase(), password: pw, email_confirm: true, user_metadata: { full_name: data.name } });
     if (error || !u.user) throw new Error(error?.message.includes("already") ? "Bu email allaqachon ro'yxatda" : "Xodimni yaratib bo'lmadi");
-    await supabaseAdmin.from("profiles").update({ phone, full_name: data.name, activated: false }).eq("id", u.user.id);
-    const { error: e2 } = await supabaseAdmin.from("staff").insert({ user_id: u.user.id, role: data.role, branch_id: data.role === "seo" ? null : data.branchId });
-    if (e2) throw new Error("Lavozimni saqlab bo'lmadi");
-    await supabaseAdmin.from("employees").insert({ user_id: u.user.id, name: data.name, position: ROLE_LABELS[data.role], branch_id: data.role === "seo" ? null : data.branchId });
+    const uid = u.user.id;
+    const steps = [
+      () => supabaseAdmin.from("profiles").update({ phone, full_name: data.name, activated: false }).eq("id", uid),
+      () => supabaseAdmin.from("staff").insert({ user_id: uid, role: data.role, branch_id: branchId }),
+      () => supabaseAdmin.from("employees").insert({ user_id: uid, name: data.name, position: ROLE_LABELS[data.role], branch_id: branchId }),
+    ];
+    for (const step of steps) {
+      const { error: e } = await step();
+      if (!e) continue;
+      // Leave no half-made account behind, otherwise the same email could never be added again.
+      console.error("createStaff", e);
+      await supabaseAdmin.from("staff").delete().eq("user_id", uid);
+      await supabaseAdmin.auth.admin.deleteUser(uid);
+      throw new Error("Xodimni saqlab bo'lmadi. Qayta urinib ko'ring");
+    }
     return { ok: true };
   });
 
@@ -67,10 +88,12 @@ export const updateStaff = createServerFn({ method: "POST" })
     if (isOwnerRow) throw new Error("Tashkilot egasini o'zgartirib yoki o'chirib bo'lmaydi");
     const { data: dup } = await supabaseAdmin.from("profiles").select("id").eq("phone", phone).neq("id", data.userId).maybeSingle();
     if (dup) throw new Error("Bu telefon raqami boshqa xodimda bor");
-    await supabaseAdmin.from("profiles").update({ phone }).eq("id", data.userId);
-    const { error } = await supabaseAdmin.from("staff").upsert({ user_id: data.userId, role: data.role, branch_id: data.role === "seo" ? null : data.branchId });
+    const branchId = branchFor(data.role, data.branchId);
+    const { error: pe } = await supabaseAdmin.from("profiles").update({ phone }).eq("id", data.userId);
+    if (pe) throw new Error("Telefon raqamini saqlab bo'lmadi");
+    const { error } = await supabaseAdmin.from("staff").upsert({ user_id: data.userId, role: data.role, branch_id: branchId });
     if (error) throw new Error("Saqlab bo'lmadi");
-    const emp = { position: ROLE_LABELS[data.role], branch_id: data.role === "seo" ? null : data.branchId };
+    const emp = { position: ROLE_LABELS[data.role], branch_id: branchId };
     const { data: ex } = await supabaseAdmin.from("employees").select("id").eq("user_id", data.userId).maybeSingle();
     if (ex) await supabaseAdmin.from("employees").update(emp).eq("id", ex.id);
     else {
@@ -91,6 +114,7 @@ export const deleteStaff = createServerFn({ method: "POST" })
     if (isOwnerRow) throw new Error("Tashkilot egasini o'zgartirib yoki o'chirib bo'lmaydi");
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (error) throw new Error("O'chirib bo'lmadi");
+    await supabaseAdmin.from("staff").delete().eq("user_id", data.userId);
     return { ok: true };
   });
 
@@ -101,9 +125,10 @@ export const activateAccount = createServerFn({ method: "POST" })
     const phone = normalizePhone(data.phone);
     const fail = { ok: false as const, error: "Bu email va telefon raqami ro'yxatda topilmadi yoki parol allaqachon o'rnatilgan" };
     if (!phone) return fail;
+    if (guard.locked(phone)) return LOCKED;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: p } = await supabaseAdmin.from("profiles").select("id,activated").ilike("email", data.email).eq("phone", phone).maybeSingle();
-    if (!p || p.activated) return fail;
+    const { data: p } = await supabaseAdmin.from("profiles").select("id,activated").ilike("email", data.email.replace(/[\\%_]/g, "\\$&")).eq("phone", phone).maybeSingle();
+    if (!p || p.activated) { guard.fail(phone); return fail; }
     const { error } = await supabaseAdmin.auth.admin.updateUserById(p.id, { password: data.password });
     if (error) return { ok: false as const, error: "Parolni o'rnatib bo'lmadi" };
     await supabaseAdmin.from("profiles").update({ activated: true }).eq("id", p.id);
@@ -117,13 +142,15 @@ export const signInWithPhone = createServerFn({ method: "POST" })
     const fail = { ok: false as const, error: "Telefon yoki parol noto'g'ri" };
     const phone = normalizePhone(data.phone);
     if (!phone) return fail;
+    if (guard.locked(phone)) return LOCKED;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: p } = await supabaseAdmin.from("profiles").select("email").eq("phone", phone).maybeSingle();
     if (!p?.email) return fail;
     const { createClient } = await import("@supabase/supabase-js");
     const anon = createClient(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: s, error } = await anon.auth.signInWithPassword({ email: p.email, password: data.password });
-    if (error || !s.session) return fail;
+    if (error || !s.session) { guard.fail(phone); return fail; }
+    guard.ok(phone);
     return { ok: true as const, access_token: s.session.access_token, refresh_token: s.session.refresh_token };
   });
 

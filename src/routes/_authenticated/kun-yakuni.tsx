@@ -8,7 +8,7 @@ import { DaySettlement } from "@/components/DaySettlement";
 import { DocPdf } from "@/components/DocPdf";
 import { Button } from "@/components/ui/button";
 import { getDayEnd } from "@/lib/day-end.functions";
-import { fmtUZS } from "@/lib/brand";
+import { fmtDate, fmtUZS } from "@/lib/brand";
 
 const dayEndQuery = (userId: string) => queryOptions({
   queryKey: ["day-end", userId],
@@ -57,7 +57,7 @@ function BranchDayEnd({ data }: { data: Awaited<ReturnType<typeof getDayEnd>> })
         const expected = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
         const diff = Number(s.closing_cash ?? 0) - expected;
         return <tr key={s.id} className="border-t">
-          <td className="p-3 text-xs">{new Date(s.closed_at ?? s.opened_at).toLocaleDateString("uz-UZ", { timeZone: "Asia/Tashkent" })}</td>
+          <td className="p-3 text-xs">{fmtDate(s.closed_at ?? s.opened_at)}</td>
           <td className="p-3">{names.get(s.branch_id)}</td><td className="p-3">{fmtUZS(Number(s.cash_sales))}</td><td className="p-3">{fmtUZS(Number(s.card_sales))}</td>
           <td className="p-3">{fmtUZS(expected)}</td><td className="p-3">{fmtUZS(Number(s.closing_cash ?? 0))}</td>
           <td className={`p-3 font-semibold ${diff < 0 ? "text-destructive" : "text-foreground"}`}>{fmtUZS(diff)}</td><td className="p-2"><DocPdf kind="shift" id={s.id} /></td>

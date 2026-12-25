@@ -5,7 +5,7 @@ import { Loader2, PackageOpen } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { fmtUZS } from "@/lib/brand";
+import { fmtDateTime, fmtUZS } from "@/lib/brand";
 import { orderCode } from "@/lib/shop-format";
 import { useCustomer } from "@/components/shop/useCustomer";
 
@@ -21,7 +21,7 @@ const STATUS = {
   delivered: { label: "Topshirildi", cls: "bg-success-soft text-success" },
   cancelled: { label: "Bekor qilindi", cls: "bg-muted text-muted-foreground" },
 } as const;
-const when = (iso: string) => new Date(iso).toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent", dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string) => fmtDateTime(iso);
 
 function Orders() {
   const { customer, loading } = useCustomer();

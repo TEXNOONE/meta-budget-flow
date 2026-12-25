@@ -2,21 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { allRows, rowsOf } from "@/lib/all-rows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export const useBranches = () => useQuery({ queryKey: ["branches"], queryFn: async () => (await supabase.from("branches").select("*").order("is_central", { ascending: false }).order("name")).data ?? [] });
-/** Reads every row: the API returns at most 1000 per request. */
-export async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await page(from, from + 999);
-    if (error) throw error;
-    out.push(...(data ?? []));
-    if ((data?.length ?? 0) < 1000) return out;
-  }
-}
+export { allRows, rowsOf };
+export const useBranches = () => useQuery({ queryKey: ["branches"], queryFn: async () => rowsOf(await supabase.from("branches").select("*").order("is_central", { ascending: false }).order("name")) });
 export const useProducts = () => useQuery({ queryKey: ["products"], queryFn: () => allRows((a, b) => supabase.from("products").select("*").order("name").order("id").range(a, b)) });
 export const useRate = () => useQuery({ queryKey: ["rate"], queryFn: async () => Number((await supabase.rpc("current_rate")).data ?? 12800) });
 export const useStock = (branchId: string) => useQuery({
@@ -38,6 +30,13 @@ export function Panel({ title, children, actions }: { title?: string; children: 
       {children}
     </div>
   );
+}
+
+/** Shown instead of an empty list when loading failed, so an error never looks like "no data". */
+export function LoadError({ queries }: { queries: { isError: boolean; refetch: () => unknown }[] }) {
+  const bad = queries.filter((q) => q.isError);
+  if (!bad.length) return null;
+  return <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-sm"><span>Ma'lumot to'liq yuklanmadi. Internetni tekshirib, qayta urinib ko'ring.</span><Button size="sm" variant="outline" onClick={() => bad.forEach((q) => void q.refetch())}>Qayta urinish</Button></div>;
 }
 
 export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: boolean }) {

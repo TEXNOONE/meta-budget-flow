@@ -64,18 +64,33 @@ export function ledgerBalance(docs: Doc[]) {
   return { uzs, usd };
 }
 
+/** Money in a till whose shift is still open: its sales are totalled into the shift only at closing, so they are added up here. */
+export function openTill(
+  s: { id: string; branch_id: string; opened_at: string; opening_cash: number | string },
+  sales: { shift_id: string | null; total_uzs: number | string }[],
+  docs: { branch_id: string | null; kind: string; currency: string; payment: string; amount: number | string; created_at: string }[],
+) {
+  const sold = sales.filter((x) => x.shift_id === s.id).reduce((a, x) => a + Number(x.total_uzs), 0);
+  const out = docs.filter((d) => d.branch_id === s.branch_id && d.currency === "UZS" && d.payment === "cash" && new Date(d.created_at) >= new Date(s.opened_at))
+    .reduce((a, d) => a + (d.kind === "out" ? 1 : -1) * Number(d.amount), 0);
+  return Number(s.opening_cash) + sold - out;
+}
+
 /** Company funds: internal branch receipts must not count already-booked sales twice. */
 export function cashBalance(salesUZS: number, docs: Doc[]) {
   const balance = ledgerBalance(docs.filter((d) => !d.receipt_id));
   return { uzs: balance.uzs + salesUZS, usd: balance.usd };
 }
 
-export const thisMonth = () => new Date().toISOString().slice(0, 7);
+/** Current month in Tashkent (UTC+5, no daylight saving). */
+export const thisMonth = (now = new Date()) => new Date(now.getTime() + 5 * 3600e3).toISOString().slice(0, 7);
+/** start/end: moments of the Tashkent month (for timestamps); startDate/endDate: calendar days (for date columns). */
 export function monthRange(m: string) {
   const [y, mo] = m.split("-").map(Number) as [number, number];
   const start = new Date(Date.UTC(y, mo - 1, 1));
   const end = new Date(Date.UTC(y, mo, 1));
-  return { start: start.toISOString(), end: end.toISOString(), startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) };
+  const at = (d: Date) => new Date(d.getTime() - 5 * 3600e3).toISOString();
+  return { start: at(start), end: at(end), startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) };
 }
 
 /** Payroll balance: accrued (salary + bonus/KPI − deduction) minus cash paid out. >0 company owes the employee, <0 employee owes. */
