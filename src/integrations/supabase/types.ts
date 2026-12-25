@@ -1036,6 +1036,7 @@ export type Database = {
       sale_items: {
         Row: {
           id: string
+          list_price: number | null
           price_uzs: number
           product_id: string
           qty: number
@@ -1043,6 +1044,7 @@ export type Database = {
         }
         Insert: {
           id?: string
+          list_price?: number | null
           price_uzs: number
           product_id: string
           qty: number
@@ -1050,6 +1052,7 @@ export type Database = {
         }
         Update: {
           id?: string
+          list_price?: number | null
           price_uzs?: number
           product_id?: string
           qty?: number
@@ -1075,9 +1078,14 @@ export type Database = {
       sales: {
         Row: {
           branch_id: string
+          cash_given: number | null
+          cashier_name: string | null
+          client_key: string | null
           created_at: string
           created_by: string | null
+          discount_uzs: number
           id: string
+          number: number
           payment: string
           return_of: string | null
           shift_id: string | null
@@ -1085,9 +1093,14 @@ export type Database = {
         }
         Insert: {
           branch_id: string
+          cash_given?: number | null
+          cashier_name?: string | null
+          client_key?: string | null
           created_at?: string
           created_by?: string | null
+          discount_uzs?: number
           id?: string
+          number?: number
           payment?: string
           return_of?: string | null
           shift_id?: string | null
@@ -1095,9 +1108,14 @@ export type Database = {
         }
         Update: {
           branch_id?: string
+          cash_given?: number | null
+          cashier_name?: string | null
+          client_key?: string | null
           created_at?: string
           created_by?: string | null
+          discount_uzs?: number
           id?: string
+          number?: number
           payment?: string
           return_of?: string | null
           shift_id?: string | null
@@ -1622,6 +1640,7 @@ export type Database = {
       submit_inventory: { Args: { _back: boolean; _id: string }; Returns: undefined }
       cancel_purchase: { Args: { _id: string; _refund: boolean }; Returns: undefined }
       pay_plan: { Args: { _amount: number; _date: string; _id: string }; Returns: string }
+      pos_sale: { Args: { _b: string; _discount: number; _given: number | null; _items: Json; _key: string; _payment: string }; Returns: string }
       post_purchase: { Args: { _id: string }; Returns: undefined }
       purchase_debts: {
         Args: never
