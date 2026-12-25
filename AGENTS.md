@@ -22,3 +22,4 @@
 - Report Depozit $: `depositWorth`/`abcClasses` in src/lib/erp.ts (tested) — one place for the rule.
 - Purchases: `draft` = order (no stock/money), `posted` = received, `cancelled`. Write only via `save_purchase`/`receive_purchase`/`cancel_purchase` (atomic); posted rows cannot be deleted. `cash_docs.purchase_id` links money to a purchase; per-document debt comes from `purchase_debts()` (general supplier payments settle the oldest debts first), never from `total - paid`.
 - Migrations are not run by deploy: apply `drizzle/migrations/*.sql` in Supabase before merging code that needs them.
+- Suppliers with documents are archived, never deleted (`suppliers_protect` trigger). `supplier_statement()` lists every balance change and must always sum to `supplier_balances()`; the card and the akt sverka PDF both use `statement()` in src/lib/supplier.ts.
