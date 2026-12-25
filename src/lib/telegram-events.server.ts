@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { getToken } from "./telegram.server";
+import { getToken, plainText } from "./telegram.server";
+import { allRows } from "./all-rows";
 
 // ---------- helpers ----------
 const fmt = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/[\s,\u00a0\u202f]/g, " ");
@@ -9,7 +10,7 @@ const money = (n: number, cur: string) => (cur === "USD" ? `$${fmt(n)}` : so(n))
 const TZ = 5 * 3600e3;
 export const tashkentDate = (offsetDays = 0) => new Date(Date.now() + TZ + offsetDays * 86400e3).toISOString().slice(0, 10);
 const dayBounds = (d: string) => ({ start: new Date(`${d}T00:00:00+05:00`).toISOString(), end: new Date(new Date(`${d}T00:00:00+05:00`).getTime() + 86400e3).toISOString() });
-const timeStr = (iso: string) => new Date(new Date(iso).getTime() + TZ).toISOString().replace("T", " ").slice(0, 16);
+export const timeStr = (iso: string) => new Date(new Date(iso).getTime() + TZ).toISOString().replace("T", " ").slice(0, 16);
 
 /** pdf-lib standard fonts are Latin-1 only: normalise Uzbek apostrophes and drop what they cannot draw. */
 const clean = (s: string) => s.replace(/[ʻʼ‘’`´]/g, "'").replace(/[“”«»]/g, '"').replace(/[–—]/g, "-").replace(/[^\x20-\xff]/g, "");
@@ -44,9 +45,14 @@ export async function buildPdf(title: string, subtitle: string, lines: Line[]) {
 }
 
 const target = (t: string) => { const m = /^(-?\d+)_(\d+)$/.exec(t); return m ? { chat_id: m[1]!, thread: m[2] } : { chat_id: t, thread: undefined }; };
-async function tgForm(method: string, form: FormData) {
+async function tgForm(method: string, form: FormData): Promise<{ ok?: boolean; description?: string }> {
   const r = await fetch(`https://api.telegram.org/bot${await getToken()}/${method}`, { method: "POST", body: form });
   const j = (await r.json().catch(() => ({}))) as { ok?: boolean; description?: string };
+  // A name containing "&" or "<" breaks HTML markup; send plain text rather than nothing.
+  if (!j.ok && j.description?.includes("parse entities")) {
+    if (form.has("parse_mode")) { form.delete("parse_mode"); for (const k of ["text", "caption"]) if (form.has(k)) form.set(k, plainText(String(form.get(k)))); return tgForm(method, form); }
+    if (String(form.get("media") ?? "").includes("parse_mode")) { form.set("media", JSON.stringify((JSON.parse(String(form.get("media"))) as { caption?: string; parse_mode?: string }[]).map(({ parse_mode: _p, ...m }) => ({ ...m, ...(m.caption ? { caption: plainText(m.caption) } : {}) })))); return tgForm(method, form); }
+  }
   if (!j.ok) console.error(`Telegram ${method} failed [${r.status}]: ${j.description}`);
   return j;
 }
@@ -184,29 +190,28 @@ export async function sendEventPdf(kind: EventKind, id: string, callerId: string
 // ---------- daily PDF at 8:30 ----------
 export async function dailyReportPdf(date: string) {
   const { start, end } = dayBounds(date);
-  const [names, { data: sales }, { data: docs }, { data: purch }, { data: shifts }, { data: rateRow }] = await Promise.all([
+  const [names, sales, docs, purch, { data: shifts }, { data: rateRow }, items, costs] = await Promise.all([
     branchNames(),
-    supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", start).lt("created_at", end),
-    supabaseAdmin.from("cash_docs").select("kind,category,currency,amount,branch_id,for_branch_id,party,note,receipt_id,employees(name)").neq("category", "ko'chirish").eq("date", date),
-    supabaseAdmin.from("purchases").select("total,currency,supplier_id").eq("status", "posted").eq("date", date),
+    allRows((a, b) => supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", start).lt("created_at", end).order("id").range(a, b)),
+    allRows((a, b) => supabaseAdmin.from("cash_docs").select("kind,category,currency,amount,branch_id,for_branch_id,party,note,receipt_id,employees(name)").neq("category", "ko'chirish").eq("date", date).order("number").range(a, b)),
+    allRows((a, b) => supabaseAdmin.from("purchases").select("total,currency,supplier_id").eq("status", "posted").eq("date", date).order("id").range(a, b)),
     supabaseAdmin.from("cash_shifts").select("*").gte("closed_at", start).lt("closed_at", end),
-    supabaseAdmin.from("exchange_rates").select("rate").order("date", { ascending: false }).limit(1).maybeSingle(),
+    supabaseAdmin.from("exchange_rates").select("rate").order("date", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    allRows((a, b) => supabaseAdmin.from("sale_items").select("qty,price_uzs,products(name,unit),sales!inner(created_at)").gte("sales.created_at", start).lt("sales.created_at", end).order("id").range(a, b)),
+    allRows((a, b) => supabaseAdmin.from("sale_costs").select("cogs_uzs,sales!inner(created_at)").gte("sales.created_at", start).lt("sales.created_at", end).order("sale_id").range(a, b)),
   ]);
   const r = Number(rateRow?.rate ?? 12800), uzs = (a: number, c: string) => (c === "USD" ? a * r : a);
-  const ids = (sales ?? []).map((s) => s.id);
-  const [{ data: items }, { data: costs }] = ids.length
-    ? await Promise.all([supabaseAdmin.from("sale_items").select("qty,price_uzs,products(name,unit)").in("sale_id", ids.slice(0, 800)), supabaseAdmin.from("sale_costs").select("cogs_uzs").in("sale_id", ids.slice(0, 800))])
-    : [{ data: [] }, { data: [] }] as const;
   const by = new Map<string, { cash: number; card: number; n: number }>();
-  for (const s of sales ?? []) { const v = by.get(s.branch_id) ?? { cash: 0, card: 0, n: 0 }; v[s.payment === "card" ? "card" : "cash"] += Number(s.total_uzs); v.n++; by.set(s.branch_id, v); }
+  for (const s of sales ?? []) { const v = by.get(s.branch_id) ?? { cash: 0, card: 0, n: 0 }; v[s.payment === "card" ? "card" : "cash"] += Number(s.total_uzs); if (Number(s.total_uzs) > 0) v.n++; by.set(s.branch_id, v); }
   const total = (sales ?? []).reduce((a, s) => a + Number(s.total_uzs), 0);
+  const checks = sales.filter((s) => Number(s.total_uzs) > 0).length;
   const cogs = (costs ?? []).reduce((a, c) => a + Number(c.cogs_uzs), 0);
   const top = new Map<string, { q: number; s: number; u: string }>();
   for (const i of items ?? []) { const k = i.products?.name ?? "-"; const v = top.get(k) ?? { q: 0, s: 0, u: i.products?.unit ?? "" }; v.q += Number(i.qty); v.s += Number(i.qty) * Number(i.price_uzs); top.set(k, v); }
   const out = (docs ?? []).filter((d) => d.kind === "out" && !d.receipt_id), inn = (docs ?? []).filter((d) => d.kind === "in" && !d.receipt_id);
   const outSum = out.reduce((a, d) => a + uzs(Number(d.amount), d.currency), 0);
   const lines: Line[] = [
-    { h: "Umumiy" }, `Savdo: ${so(total)} (${sales?.length ?? 0} ta chek)`, ...(sales?.length ? [`O'rtacha chek: ${so(total / sales.length)}`] : []),
+    { h: "Umumiy" }, `Savdo: ${so(total)} (${checks} ta chek)`, ...(checks ? [`O'rtacha chek: ${so(total / checks)}`] : []),
     `Yalpi foyda: ${so(total - cogs)}${total ? ` (marja ${Math.round(((total - cogs) / total) * 100)}%)` : ""}`, `Chiqimlar: ${so(outSum)}`, { b: `Kun natijasi: ${so(total - cogs - outSum)}` },
     { h: "Filiallar bo'yicha" }, ...([...by].map(([b, v]) => `${names.get(b)}: ${so(v.cash + v.card)} (${v.n} chek) - naqd ${so(v.cash)}, karta ${so(v.card)}`)), ...(by.size ? [] : ["Savdo bo'lmadi."]),
     { h: "Eng ko'p sotilgan tovarlar" }, ...[...top].sort((a, b) => b[1].s - a[1].s).slice(0, 10).map(([k, v], i) => `${i + 1}. ${k} - ${fmt(v.q)} ${v.u}, ${so(v.s)}`),

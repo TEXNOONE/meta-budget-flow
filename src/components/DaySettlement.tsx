@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { fmtUZS } from "@/lib/brand";
+import { fmtDateTime, fmtUZS } from "@/lib/brand";
 import { receiptAmount, receiptDifference, tashkentDate } from "@/lib/day-end";
 import { getDayEnd, settleDay } from "@/lib/day-end.functions";
 import { DocPdf } from "@/components/DocPdf";
@@ -90,7 +90,7 @@ export function DaySettlement({ data }: { data: Data }) {
           const name = `${b.name} ${s.id.slice(0, 8)}`;
           return <tr key={s.id} className={`border-t ${d.selected ? "" : "opacity-60"}`}>
             <td className="p-3"><Checkbox aria-label={`Qabul qilish ${name}`} checked={d.selected} onCheckedChange={(checked) => change(s.id, { selected: checked === true })} /></td>
-            <td className="p-3"><p className="font-semibold">{b.name}</p><p className="text-xs text-muted-foreground">{new Date(s.closed_at ?? s.opened_at).toLocaleString("uz-UZ", { timeZone: "Asia/Tashkent" })}</p><div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><span>{s.sales_count} ta chek</span><DocPdf kind="shift" id={s.id} /></div></td>
+            <td className="p-3"><p className="font-semibold">{b.name}</p><p className="text-xs text-muted-foreground">{fmtDateTime(s.closed_at ?? s.opened_at)}</p><div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><span>{s.sales_count} ta chek</span><DocPdf kind="shift" id={s.id} /></div></td>
             <td className="p-3"><p>{fmtUZS(expected)}</p><p className="mt-2 text-muted-foreground">{fmtUZS(Number(s.card_sales))}</p></td>
             <td className="p-3"><div className="w-32 space-y-2"><Input aria-label={`Haqiqiy naqd ${name}`} type="number" min={0} step="0.01" disabled={!d.selected} placeholder="Naqd" value={d.cash} onChange={(e) => change(s.id, { cash: e.target.value, saved: false })} /><Input aria-label={`Haqiqiy karta ${name}`} type="number" min={0} step="0.01" disabled={!d.selected} placeholder="Karta" value={d.card} onChange={(e) => change(s.id, { card: e.target.value, saved: false })} /><Button size="sm" className="w-full" variant={d.saved ? "outline" : "hero"} disabled={!d.selected || a === null || d.saved} onClick={() => change(s.id, { saved: true })}>{d.saved ? "Saqlandi ✓" : "Saqlash"}</Button></div></td>
             <td className={`p-3 font-semibold ${diff !== null && diff < 0 ? "text-destructive" : "text-foreground"}`}>{diff === null ? "—" : `${diff > 0 ? "+" : ""}${fmtUZS(diff)}`}</td>

@@ -3,10 +3,12 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { FinancialLoadError } from "@/components/FinancialLoadError";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
+import { fmtDate, fmtDateTime, fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
 import { monthRange, thisMonth } from "@/lib/erp";
 import { depositQuery } from "@/lib/deposit";
-import { useRate } from "@/components/erp";
+import { LoadError, allRows, rowsOf, useRate } from "@/components/erp";
+import { addMonths } from "@/lib/cash";
+import { tashkentToday } from "@/lib/purchase";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Bosh panel — MTG" }, { name: "description", content: "MTG korxona holati: depozit, sotuv va ombor." }, { property: "og:title", content: "Bosh panel — MTG" }, { property: "og:description", content: "Korxonaning depoziti, sotuvlari va ombor qoldiqlari." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -20,37 +22,36 @@ function Dashboard() {
   const me = useMe().data;
   const rate = useRate().data ?? 12800;
   const deposit = useSuspenseQuery(depositQuery);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = tashkentToday();
   const { start } = monthRange(thisMonth());
-  const since = new Date(Date.now() - 62 * 864e5).toISOString();
-  const prevStart = (() => { const d = new Date(start); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString(); })();
+    const prevStart = monthRange(addMonths(thisMonth(), -1)).start;
   const q = useQuery({
     queryKey: ["dash", me?.role],
     enabled: !!me?.role,
     queryFn: async () => {
       const [sales, stock, costs, shifts, br, items, prods, sc] = await Promise.all([
-        supabase.from("sales").select("id, total_uzs, payment, created_at, branch_id").gte("created_at", since),
-        supabase.from("stock").select("qty, product_id, branch_id"),
-        me?.isMgr ? supabase.from("product_costs").select("product_id, cost_usd") : Promise.resolve({ data: [] as { product_id: string; cost_usd: number }[] }),
+        allRows((a, b) => supabase.from("sales").select("id, total_uzs, payment, created_at, branch_id").gte("created_at", prevStart).order("id").range(a, b)),
+        allRows((a, b) => supabase.from("stock").select("qty, product_id, branch_id").order("branch_id").order("product_id").range(a, b)),
+        me?.isMgr ? allRows((a, b) => supabase.from("product_costs").select("product_id, cost_usd").order("product_id").range(a, b)) : [],
         supabase.from("cash_shifts").select("branch_id, status").eq("status", "open"),
         supabase.from("branches").select("id, name, is_central"),
-        supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs, sales!inner(created_at)").gte("sales.created_at", start),
-        supabase.from("products").select("id, name"),
-        me?.isMgr ? supabase.from("sale_costs").select("sale_id, cogs_uzs") : Promise.resolve({ data: [] as { sale_id: string; cogs_uzs: number }[] }),
+        allRows((a, b) => supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs, sales!inner(created_at)").gte("sales.created_at", start).order("id").range(a, b)),
+        allRows((a, b) => supabase.from("products").select("id, name").order("id").range(a, b)),
+        me?.isMgr ? allRows((a, b) => supabase.from("sale_costs").select("sale_id, cogs_uzs, sales!inner(created_at)").gte("sales.created_at", start).order("sale_id").range(a, b)) : [],
       ]);
-      return { sales: sales.data ?? [], stock: stock.data ?? [], costs: costs.data ?? [], shifts: shifts.data ?? [], branches: br.data ?? [], items: items.data ?? [], prods: prods.data ?? [], sc: sc.data ?? [] };
+      return { sales: sales.map((x) => ({ ...x, day: tashkentToday(new Date(x.created_at)) })), stock, costs, shifts: rowsOf(shifts), branches: rowsOf(br), items, prods, sc };
     },
   });
   const d = q.data;
   const sum = (xs: { total_uzs: number | string }[]) => xs.reduce((s, x) => s + Number(x.total_uzs), 0);
   const all = d?.sales ?? [];
-  const todaySales = all.filter((x) => x.created_at.slice(0, 10) === today);
+  const todaySales = all.filter((x) => x.day === today);
   const realToday = todaySales.filter((x) => Number(x.total_uzs) > 0);
   const tSum = sum(todaySales);
-  const mList = all.filter((x) => x.created_at >= start);
+  const mList = all.filter((x) => x.day >= today.slice(0, 8) + "01");
   const monthSales = sum(mList);
-  const dom = new Date().getUTCDate();
-  const prevSame = sum(all.filter((x) => x.created_at >= prevStart && x.created_at < start && Number(x.created_at.slice(8, 10)) <= dom));
+  const dom = Number(today.slice(8));
+  const prevSame = sum(all.filter((x) => x.day < today.slice(0, 8) + "01" && Number(x.day.slice(8)) <= dom));
   const ch = prevSame ? ((monthSales - prevSame) / prevSame) * 100 : 0;
   const bal = deposit.data ?? { uzs: 0, usd: 0, cash_uzs: 0, card_uzs: 0 };
   const costMap = new Map((d?.costs ?? []).map((c) => [c.product_id, Number(c.cost_usd)]));
@@ -63,7 +64,7 @@ function Dashboard() {
   const top = new Map<string, { qty: number; rev: number }>();
   for (const it of d?.items ?? []) { const v = top.get(it.product_id) ?? { qty: 0, rev: 0 }; v.qty += Number(it.qty); v.rev += Number(it.qty) * Number(it.price_uzs); top.set(it.product_id, v); }
   const top5 = [...top].sort((a, b) => b[1].rev - a[1].rev).slice(0, 5);
-  const low = (d?.stock ?? []).filter((x) => Number(x.qty) > 0 && Number(x.qty) <= 3).slice(0, 8);
+  const low = (d?.stock ?? []).filter((x) => Number(x.qty) > 0 && Number(x.qty) <= 3).sort((a, b) => Number(a.qty) - Number(b.qty)).slice(0, 8);
   const openSet = new Set((d?.shifts ?? []).map((x) => x.branch_id));
   const shops = (d?.branches ?? []).filter((b) => !b.is_central);
   const fin = me?.isMgr || me?.role === "accountant";
@@ -72,7 +73,8 @@ function Dashboard() {
 
   return (
     <AppShell title="Bosh panel">
-      <p className="mb-4 text-sm text-muted-foreground">Bugun, {new Date().toLocaleDateString("uz-UZ", { day: "numeric", month: "long", year: "numeric" })} · 1 $ = {fmtUZS(rate)}</p>
+      <LoadError queries={[q]} />
+      <p className="mb-4 text-sm text-muted-foreground">Bugun, {fmtDate(new Date())} · 1 $ = {fmtUZS(rate)}</p>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat accent label="Bugungi savdo" value={fmtUZS(tSum)} hint={`${realToday.length} ta chek · o'rtacha ${fmtUZS(realToday.length ? tSum / realToday.length : 0)}`} />
         <Stat label="Bugun naqd / karta" value={fmtUZS(sum(todaySales.filter((x) => x.payment !== "card")))} hint={`Karta: ${fmtUZS(sum(todaySales.filter((x) => x.payment === "card")))}`} />
@@ -113,7 +115,7 @@ function Dashboard() {
         <p className={h}>Oxirgi sotuvlar</p>
         {all.length === 0 && <p className="text-sm text-muted-foreground">Sotuv yo'q.</p>}
         {[...all].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6).map((x) => (
-          <div key={x.id} className="flex justify-between border-b py-2 text-sm"><span>{new Date(x.created_at).toLocaleString("uz-UZ", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {bName.get(x.branch_id) ?? "—"}</span><span className={`font-semibold ${Number(x.total_uzs) < 0 ? "text-destructive" : ""}`}>{Number(x.total_uzs) < 0 ? "Qaytarish " : ""}{fmtUZS(Number(x.total_uzs))} · {x.payment === "card" ? "karta" : "naqd"}</span></div>
+          <div key={x.id} className="flex justify-between border-b py-2 text-sm"><span>{fmtDateTime(x.created_at)} · {bName.get(x.branch_id) ?? "—"}</span><span className={`font-semibold ${Number(x.total_uzs) < 0 ? "text-destructive" : ""}`}>{Number(x.total_uzs) < 0 ? "Qaytarish " : ""}{fmtUZS(Number(x.total_uzs))} · {x.payment === "card" ? "karta" : "naqd"}</span></div>
         ))}
       </div>
     </AppShell>

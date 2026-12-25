@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizePhone } from "./phone";
+import { allRows } from "./all-rows";
 import { ROLE_LABELS, countResult, NON_EXPENSE, TRANSFER, cashBalance, monthRange, netProfit, payroll, payrollBalance, toUZS, type Role } from "./erp";
 
 const APP_URL = (process.env["APP_URL"] ?? "").replace(/\/+$/, "");
@@ -18,14 +19,31 @@ export async function checkSecret(actual: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function tg(method: string, body: unknown, tok?: string) {
+export const plainText = (html: string) => html.replace(/<\/?(b|i|u|s|code|pre)>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+/** Telegram refuses messages over 4096 characters: cut at line ends. */
+export function splitText(text: string, max = 3900) {
+  const parts: string[] = [];
+  for (const line of text.split("\n")) {
+    const last = parts[parts.length - 1];
+    if (last !== undefined && last.length + line.length + 1 <= max) parts[parts.length - 1] = `${last}\n${line}`;
+    else parts.push(line.slice(0, max));
+  }
+  return parts;
+}
+
+type TgReply = { ok?: boolean; description?: string; result?: any };
+export async function tg(method: string, body: unknown, tok?: string): Promise<TgReply> {
   const r = await fetch(`https://api.telegram.org/bot${tok ?? (await getToken())}/${method}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const j = (await r.json().catch(() => ({}))) as { ok?: boolean; description?: string; result?: any };
+  const j = (await r.json().catch(() => ({}))) as TgReply;
+  // A name containing "&" or "<" breaks HTML markup; send the plain text rather than nothing.
+  const b = body as { text?: string; parse_mode?: string };
+  if (!j.ok && b.parse_mode && b.text && j.description?.includes("parse entities")) return tg(method, { ...b, parse_mode: undefined, text: plainText(b.text) }, tok);
   if (!r.ok || !j.ok) console.error(`Telegram ${method} failed [${r.status}]: ${j.description}`);
   return j;
 }
 /** Accepts "-100123", "@kanal" or a forum topic "-100123_4" (chat id + topic id). */
-const send = (target: number | string, text: string, reply_markup?: unknown) => {
+const send = async (target: number | string, text: string, reply_markup?: unknown) => { let last: TgReply = {}; for (const part of splitText(text)) last = await sendOne(target, part, reply_markup); return last; };
+const sendOne = (target: number | string, text: string, reply_markup?: unknown) => {
   const m = /^(-?\d+)_(\d+)$/.exec(String(target));
   return tg("sendMessage", m ? { chat_id: m[1], message_thread_id: Number(m[2]), text, parse_mode: "HTML", reply_markup } : { chat_id: target, text, parse_mode: "HTML", reply_markup });
 };
@@ -33,6 +51,7 @@ const send = (target: number | string, text: string, reply_markup?: unknown) => 
 const fmt = (n: number) => Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ");
 const so = (n: number) => `${fmt(n)} so'm`;
 const tashkentToday = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+const tashkentDay = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 5 * 3600e3).toISOString().slice(0, 10) : "");
 const dayStartISO = () => new Date(`${tashkentToday()}T00:00:00+05:00`).toISOString();
 const curMonth = () => tashkentToday().slice(0, 7);
 
@@ -78,15 +97,15 @@ async function rate() {
 
 async function todaySales(me: Me) {
   const own = me.branchId && me.role !== "accountant" ? me.branchId : null;
-  let q = supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", dayStartISO());
-  if (own) q = q.eq("branch_id", own);
-  let dq = supabaseAdmin.from("cash_docs").select("kind,currency,amount").eq("date", tashkentToday()).neq("category", TRANSFER);
-  if (own) dq = dq.eq("branch_id", own);
-  const [{ data }, { data: docs }, names] = await Promise.all([q, dq, branchNames()]);
+  const [data, docs, names] = await Promise.all([
+    allRows((a, b) => { const q = supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", dayStartISO()); return (own ? q.eq("branch_id", own) : q).order("id").range(a, b); }),
+    allRows((a, b) => { const q = supabaseAdmin.from("cash_docs").select("kind,currency,amount").eq("date", tashkentToday()).neq("category", TRANSFER); return (own ? q.eq("branch_id", own) : q).order("number").range(a, b); }),
+    branchNames(),
+  ]);
   const by = new Map<string, { cash: number; card: number; n: number }>();
   for (const s of data ?? []) {
     const v = by.get(s.branch_id) ?? { cash: 0, card: 0, n: 0 };
-    v[s.payment === "card" ? "card" : "cash"] += Number(s.total_uzs); v.n++; by.set(s.branch_id, v);
+    v[s.payment === "card" ? "card" : "cash"] += Number(s.total_uzs); if (Number(s.total_uzs) > 0) v.n++; by.set(s.branch_id, v);
   }
   const head = `📊 <b>Bugungi savdo</b> (${tashkentToday()})`;
   if (!by.size) return `${head}\nHali savdo yo'q.`;
@@ -95,20 +114,19 @@ async function todaySales(me: Me) {
     total += v.cash + v.card; cash += v.cash; card += v.card; n += v.n;
     return `🏪 <b>${names.get(b) ?? "—"}</b>: ${so(v.cash + v.card)} (${v.n} ta chek)\n   naqd ${so(v.cash)}, karta ${so(v.card)}`;
   });
-  const ids = (data ?? []).map((s) => s.id);
-  const [{ data: items }, { data: costs }] = await Promise.all([
-    supabaseAdmin.from("sale_items").select("qty,price_uzs,products(name,unit)").in("sale_id", ids.slice(0, 500)),
-    isMgr(me.role) ? supabaseAdmin.from("sale_costs").select("cogs_uzs").in("sale_id", ids.slice(0, 500)) : Promise.resolve({ data: [] as { cogs_uzs: number }[] }),
+  const [items, costs] = await Promise.all([
+    allRows((a, b) => { const q = supabaseAdmin.from("sale_items").select("qty,price_uzs,products(name,unit),sales!inner(created_at,branch_id)").gte("sales.created_at", dayStartISO()); return (own ? q.eq("sales.branch_id", own) : q).order("id").range(a, b); }),
+    isMgr(me.role) ? allRows((a, b) => supabaseAdmin.from("sale_costs").select("cogs_uzs,sales!inner(created_at)").gte("sales.created_at", dayStartISO()).order("sale_id").range(a, b)) : [],
   ]);
   const top = new Map<string, { q: number; s: number; u: string }>();
   for (const i of items ?? []) { const k = i.products?.name ?? "—"; const v = top.get(k) ?? { q: 0, s: 0, u: i.products?.unit ?? "" }; v.q += Number(i.qty); v.s += Number(i.qty) * Number(i.price_uzs); top.set(k, v); }
   const topLines = [...top].sort((a, b) => b[1].s - a[1].s).slice(0, 5).map(([k, v], i) => `${i + 1}. ${k} — ${fmt(v.q)} ${v.u}, ${so(v.s)}`);
   const r = await rate();
   const outUZS = (docs ?? []).filter((d) => d.kind === "out").reduce((a, d) => a + toUZS(Number(d.amount), d.currency, r), 0);
-  let text = `${head}\n\n${lines.join("\n")}\n\n<b>Jami: ${so(total)}</b>\nCheklar: ${n} ta, o'rtacha chek: ${so(total / n)}\nNaqd: ${so(cash)} (${Math.round((cash / total) * 100)}%)\nKarta: ${so(card)} (${Math.round((card / total) * 100)}%)\nBugungi chiqimlar: ${so(outUZS)}`;
+  let text = `${head}\n\n${lines.join("\n")}\n\n<b>Jami: ${so(total)}</b>\nCheklar: ${n} ta, o'rtacha chek: ${so(n ? total / n : 0)}\nNaqd: ${so(cash)} (${total > 0 ? Math.round((cash / total) * 100) : 0}%)\nKarta: ${so(card)} (${total > 0 ? Math.round((card / total) * 100) : 0}%)\nBugungi chiqimlar: ${so(outUZS)}`;
   if (isMgr(me.role)) {
     const cogs = (costs ?? []).reduce((a, x) => a + Number(x.cogs_uzs), 0);
-    text += `\nYalpi foyda: <b>${so(total - cogs)}</b> (marja ${Math.round(((total - cogs) / total) * 100)}%)`;
+    text += `\nYalpi foyda: <b>${so(total - cogs)}</b> (marja ${total > 0 ? Math.round(((total - cogs) / total) * 100) : 0}%)`;
   }
   if (topLines.length) text += `\n\n🔝 <b>Eng ko'p sotilgan</b>\n${topLines.join("\n")}`;
   return text;
@@ -128,22 +146,18 @@ async function expensesToday() {
 
 async function monthReport(me: Me) {
   const m = curMonth(), { start, end, startDate, endDate } = monthRange(m), r = await rate();
-  const [{ data: sales }, { data: docs }, { data: ts }] = await Promise.all([
-    supabaseAdmin.from("sales").select("id,total_uzs").gte("created_at", start).lt("created_at", end),
-    supabaseAdmin.from("cash_docs").select("kind,category,currency,amount").gte("date", startDate).lt("date", endDate),
+  const [sales, docs, { data: ts }] = await Promise.all([
+    allRows((a, b) => supabaseAdmin.from("sales").select("id,total_uzs").gte("created_at", start).lt("created_at", end).order("id").range(a, b)),
+    allRows((a, b) => supabaseAdmin.from("cash_docs").select("kind,category,currency,amount").gte("date", startDate).lt("date", endDate).order("number").range(a, b)),
     supabaseAdmin.from("timesheets").select("days_worked,bonus,deduction,employees(daily_rate,currency)").eq("month", m),
   ]);
   const revenue = (sales ?? []).reduce((a, x) => a + Number(x.total_uzs), 0);
   const expenses = (docs ?? []).filter((x) => x.kind === "out" && !NON_EXPENSE.includes(x.category)).reduce((a, x) => a + toUZS(Number(x.amount), x.currency, r), 0);
   const pay = (ts ?? []).reduce((a, x) => a + toUZS(payroll(Number(x.employees?.daily_rate ?? 0), Number(x.days_worked), Number(x.bonus), Number(x.deduction)), x.employees?.currency ?? "UZS", r), 0);
-  let text = `📅 <b>Oylik hisobot</b> (${m})\n\nSavdo: ${so(revenue)} (${sales?.length ?? 0} ta chek)\nXarajatlar: ${so(expenses)}\nIsh haqi: ${so(pay)}`;
+  let text = `📅 <b>Oylik hisobot</b> (${m})\n\nSavdo: ${so(revenue)} (${sales.filter((x) => Number(x.total_uzs) > 0).length} ta chek)\nXarajatlar: ${so(expenses)}\nIsh haqi: ${so(pay)}`;
   if (isMgr(me.role)) {
-    const ids = (sales ?? []).map((s) => s.id);
-    let cogs = 0;
-    for (let i = 0; i < ids.length; i += 500) {
-      const { data: c } = await supabaseAdmin.from("sale_costs").select("cogs_uzs").in("sale_id", ids.slice(i, i + 500));
-      cogs += (c ?? []).reduce((a, x) => a + Number(x.cogs_uzs), 0);
-    }
+    const costs = await allRows((a, b) => supabaseAdmin.from("sale_costs").select("cogs_uzs,sales!inner(created_at)").gte("sales.created_at", start).lt("sales.created_at", end).order("sale_id").range(a, b));
+    const cogs = costs.reduce((a, x) => a + Number(x.cogs_uzs), 0);
     const { data: counts } = await supabaseAdmin.from("inventories").select("inventory_items(system_qty,counted_qty,inventory_item_costs(cost_uzs))").eq("status", "posted").gte("date", startDate).lt("date", endDate);
     const cnt = countResult(counts ?? []);
     if (cnt.shortage) text += `\nInventarizatsiya kamomadi: ${so(cnt.shortage)}`;
@@ -155,7 +169,7 @@ async function monthReport(me: Me) {
 }
 
 async function cashReport() {
-  const { data: docs } = await supabaseAdmin.from("cash_docs").select("kind,currency,amount,branch_id,branches(is_central)");
+  const docs = await allRows((a, b) => supabaseAdmin.from("cash_docs").select("kind,currency,amount,branch_id,branches!cash_docs_branch_id_fkey(is_central)").order("number").range(a, b));
   const central = (docs ?? []).filter((d) => !d.branch_id || d.branches?.is_central);
   const bal = cashBalance(0, central);
   return `💰 <b>Depozit balansi</b>\n\nSo'm: <b>${so(bal.uzs)}</b>\nDollar: <b>$${fmt(bal.usd)}</b>`;
@@ -170,7 +184,7 @@ async function branchCash(me: Me) {
     if (seen.has(s.branch_id)) continue; seen.add(s.branch_id);
     lines.push(s.status === "open"
       ? `🟢 <b>${names.get(s.branch_id)}</b>: smena ochiq, boshlang'ich ${so(Number(s.opening_cash))}`
-      : `🔒 <b>${names.get(s.branch_id)}</b>: oxirgi yakun ${String(s.closed_at).slice(0, 10)}\n   savdo ${so(Number(s.cash_sales) + Number(s.card_sales))}, kassada ${so(Number(s.closing_cash ?? 0))}`);
+      : `🔒 <b>${names.get(s.branch_id)}</b>: oxirgi yakun ${tashkentDay(s.closed_at)}\n   savdo ${so(Number(s.cash_sales) + Number(s.card_sales))}, kassada ${so(Number(s.closing_cash ?? 0))}`);
   }
   return `🏪 <b>Filial kassalari</b>\n\n${lines.join("\n") || "Smenalar yo'q."}`;
 }
@@ -189,14 +203,16 @@ async function payrollData(employeeIds?: string[]) {
   const m = curMonth(), { startDate, endDate } = monthRange(m);
   let eq = supabaseAdmin.from("employees").select("id,name,daily_rate,currency");
   if (employeeIds) eq = eq.in("id", employeeIds);
-  const [{ data: emps }, { data: ts }, { data: paid }] = await Promise.all([
+  const [{ data: emps }, { data: ts }, { data: paid }, r] = await Promise.all([
+    
     eq, supabaseAdmin.from("timesheets").select("employee_id,days_worked,bonus,deduction").eq("month", m),
-    supabaseAdmin.from("cash_docs").select("employee_id,amount,currency,date").eq("category", "ish haqi").gte("date", startDate).lt("date", endDate),
+    supabaseAdmin.from("cash_docs").select("employee_id,kind,amount,currency,date").eq("category", "ish haqi").gte("date", startDate).lt("date", endDate), rate(),
   ]);
   return (emps ?? []).map((e) => {
     const t = ts?.find((x) => x.employee_id === e.id);
     const accrued = t ? payroll(Number(e.daily_rate), Number(t.days_worked), Number(t.bonus), Number(t.deduction)) : 0;
-    const pays = (paid ?? []).filter((x) => x.employee_id === e.id && x.currency === e.currency);
+    // Same rule as the payroll page: money given back is subtracted, another currency goes by the rate.
+    const pays = (paid ?? []).filter((x) => x.employee_id === e.id).map((x) => { const v = Number(x.amount) * (x.kind === "out" ? 1 : -1); return { ...x, amount: x.currency === e.currency ? v : e.currency === "USD" ? v / r : v * r }; });
     const p = pays.reduce((a, x) => a + Number(x.amount), 0);
     const cur = (v: number) => (e.currency === "USD" ? `$${fmt(v)}` : so(v));
     return { name: e.name, accrued, paid: p, bal: payrollBalance(accrued, p), cur, pays, days: Number(t?.days_worked ?? 0) };
@@ -299,7 +315,7 @@ export async function notifyShiftClosed(shiftId: string, closerId: string) {
   const total = Number(s.cash_sales) + Number(s.card_sales);
   const expected = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out);
   const diff = Number(s.closing_cash ?? 0) - expected;
-  const text = `🔒 <b>Kun yakunlandi — ${names.get(s.branch_id) ?? ""}</b>\n${String(s.closed_at).slice(0, 10)}\n\nSavdo: <b>${so(total)}</b> (${s.sales_count} ta chek)\nNaqd: ${so(Number(s.cash_sales))}\nKarta: ${so(Number(s.card_sales))}\nChiqim: ${so(Number(s.cash_out))}\n\nKassa qoldig'i: <b>${so(Number(s.closing_cash ?? 0))}</b>\nKutilgan: ${so(expected)}${Math.abs(diff) >= 1 ? `\n${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}` : ""}`;
+  const text = `🔒 <b>Kun yakunlandi — ${names.get(s.branch_id) ?? ""}</b>\n${tashkentDay(s.closed_at)}\n\nSavdo: <b>${so(total)}</b> (${s.sales_count} ta chek)\nNaqd: ${so(Number(s.cash_sales))}\nKarta: ${so(Number(s.card_sales))}\nChiqim: ${so(Number(s.cash_out))}\n\nKassa qoldig'i: <b>${so(Number(s.closing_cash ?? 0))}</b>\nKutilgan: ${so(expected)}${Math.abs(diff) >= 1 ? `\n${diff > 0 ? "Ortiqcha" : "Kamomad"}: ${so(Math.abs(diff))}` : ""}`;
   const { shiftProfit } = await import("./telegram-events.server");
   const { profit } = await shiftProfit(shiftId);
   const full = `${text}\n\n💹 Savdo foydasi: <b>${so(profit)}</b>${total > 0 ? ` (marja ${Math.round((profit / total) * 100)}%)` : ""}`;

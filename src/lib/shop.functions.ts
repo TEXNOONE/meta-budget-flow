@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { allRows } from "./all-rows";
 import { customerEmail, normalizePhone } from "./phone";
 
 export type ShopProduct = { id: string; name: string; brand: string | null; description: string | null; price: number; unit: string; qty: number; images: string[] };
@@ -12,13 +13,14 @@ export const shopCatalog = createServerFn({ method: "GET" }).handler(async (): P
   if (cache && Date.now() - cache.at < 30_000) return cache.data;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as any;
-  const { data: bid } = await db.rpc("zinnur_branch");
+  const { data: bid, error } = await db.rpc("zinnur_branch");
+  if (error) throw new Error("Do'kon ma'lumoti yuklanmadi");
   if (!bid) return { shop: null, products: [] };
-  const [{ data: b }, { data: st }] = await Promise.all([
+  const [{ data: b }, st] = await Promise.all([
     db.from("branches").select("name,phone,address").eq("id", bid).maybeSingle(),
-    db.from("stock").select("qty, products(id,name,brand,description,unit,sale_price_uzs,images)").eq("branch_id", bid).gt("qty", 0),
+    allRows<any>((x, y) => db.from("stock").select("qty, products(id,name,brand,description,unit,sale_price_uzs,images)").eq("branch_id", bid).gt("qty", 0).order("product_id").range(x, y)),
   ]);
-  const rows = ((st ?? []) as any[]).filter((s) => s.products && Number(s.products.sale_price_uzs) > 0);
+  const rows = st.filter((s) => s.products && Number(s.products.sale_price_uzs) > 0);
   const paths = [...new Set(rows.flatMap((s) => (s.products.images ?? []) as string[]))];
   const urlOf = new Map<string, string>();
   if (paths.length) {

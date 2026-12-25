@@ -10,7 +10,7 @@ import { DocPdf } from "@/components/DocPdf";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppShell, Stat, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { BranchPick, LinesEditor, Table, errMsg, useBranches, useStock, validLines, type Line } from "@/components/erp";
+import { BranchPick, LinesEditor, LoadError, Table, allRows, errMsg, rowsOf, useBranches, useStock, validLines, type Line } from "@/components/erp";
 import { fmtNum } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,8 +30,8 @@ function Page() {
   const central = (branches.data ?? []).find((b) => b.is_central);
   const stock = useStock(central?.id ?? "");
   const canSend = me?.isMgr || me?.role === "warehouse";
-  const transfers = useQuery({ queryKey: ["transfers"], queryFn: async () => (await supabase.from("transfers").select("*, transfer_items(qty, products(name))").order("created_at", { ascending: false }).limit(50)).data ?? [] });
-  const arrivals = useQuery({ queryKey: ["arrivals"], queryFn: async () => (await supabase.from("purchase_items").select("product_id, purchases!inner(date, status)").eq("purchases.status", "posted")).data ?? [] });
+  const transfers = useQuery({ queryKey: ["transfers"], queryFn: async () => rowsOf(await supabase.from("transfers").select("*, transfer_items(qty, products(name))").order("created_at", { ascending: false }).limit(50)) });
+  const arrivals = useQuery({ queryKey: ["arrivals"], queryFn: () => allRows((a, b) => supabase.from("purchase_items").select("product_id, purchases!inner(date, status)").eq("purchases.status", "posted").order("id").range(a, b)) });
   const lastIn = new Map<string, string>();
   for (const a of arrivals.data ?? []) { const d = a.purchases?.date; if (d && (!lastIn.get(a.product_id) || d > lastIn.get(a.product_id)!)) lastIn.set(a.product_id, d); }
   const ageBadge = (pid: string) => {
@@ -48,6 +48,10 @@ function Page() {
   const send = useMutation({
     mutationFn: async () => {
       const items = validLines(lines);
+      if (lines.some((l) => l.product_id && !(Number(l.qty) > 0))) throw new Error("Tanlangan tovarning sonini kiriting yoki qatorni o'chiring");
+      const want = new Map<string, number>();
+      for (const l of items) want.set(l.product_id, (want.get(l.product_id) ?? 0) + Number(l.qty));
+      for (const [id, n] of want) { const s = (stock.data ?? []).find((x) => x.product_id === id), have = Number(s?.qty ?? 0); if (stock.data && n > have) throw new Error(s ? `"${s.products?.name}" yetarli emas: omborda ${fmtNum(have)} ${s.products?.unit ?? "dona"} bor` : "Tanlangan tovar markaziy omborda yo'q"); }
       if (!central) throw new Error("Markaziy ombor topilmadi");
       if (!to) throw new Error("Filialni tanlang");
       if (!items.length) throw new Error("Tovar kiriting");
@@ -55,13 +59,14 @@ function Page() {
       if (error) throw error;
       if (tid) notify({ data: { kind: "transfer", id: tid } }).catch(() => {});
     },
-    onSuccess: () => { qc.invalidateQueries(); setOpen(false); setLines([{ product_id: "", qty: "", price: "" }]); toast.success("Filialga jo'natildi"); },
+    onSuccess: () => { qc.invalidateQueries(); setOpen(false); setTo(""); setNote(""); setLines([{ product_id: "", qty: "", price: "" }]); toast.success("Filialga jo'natildi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const bName = new Map((branches.data ?? []).map((b) => [b.id, b.name]));
   const rows = (stock.data ?? []).filter((s) => Number(s.qty) !== 0);
   return (
     <AppShell title="Markaziy ombor" actions={canSend && <Button variant="hero" onClick={() => setOpen(true)}><Send /> Filialga jo'natish</Button>}>
+      <LoadError queries={[branches, stock, transfers, arrivals]} />
       <Tabs defaultValue="stock">
         <TabsList className="mb-4"><TabsTrigger value="stock">Ombor qoldig'i</TabsTrigger><TabsTrigger value="history">Jo'natmalar tarixi</TabsTrigger></TabsList>
         <TabsContent value="stock">
