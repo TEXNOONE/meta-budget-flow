@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Search, Trash2 } from "lucide-react";
+import { Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { notifyEvent } from "@/lib/telegram.functions";
 import { DocPdf } from "@/components/DocPdf";
 import { CURRENCIES, Pick, errMsg, useBranches, useProducts, useStock } from "@/components/erp";
 import { fmtMoney, fmtNum } from "@/lib/brand";
-import { docProblem, docTotal, tashkentToday, type DocLine } from "@/lib/purchase";
+import { catalog, docProblem, docTotal, lastPrice, supplierProducts, tashkentToday, type DocLine } from "@/lib/purchase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,18 +34,14 @@ export function PurchaseForm({ from, copy, supplier, suppliers, rate, history, o
   const [lines, setLines] = useState<DocLine[]>(() => (from?.purchase_items ?? []).map((i) => ({ product_id: i.product_id, qty: String(Number(i.qty)), price: String(Number(i.price)) })));
   const [q, setQ] = useState("");
   const byId = useMemo(() => new Map((products.data ?? []).map((p) => [p.id, p])), [products.data]);
-  const found = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return s ? (products.data ?? []).filter((p) => [p.name, p.sku, p.barcode, p.brand].some((v) => v?.toLowerCase().includes(s))).slice(0, 8) : [];
-  }, [q, products.data]);
-  // Latest received price in this currency; history is newest first.
-  const lastPrice = (id: string) => {
-    for (const p of history) if (p.status === "posted" && p.currency === f.currency) { const i = p.purchase_items.find((x) => x.product_id === id); if (i) return Number(i.price); }
-    return null;
-  };
+  const mine = useMemo(() => supplierProducts(history, f.supplier), [history, f.supplier]);
+  const [tab, setTab] = useState<"mine" | "all" | null>(null); // null = the supplier's products when there are any
+  const onlyMine = (tab ?? (mine.size ? "mine" : "all")) === "mine";
+  const shown = useMemo(() => catalog(products.data ?? [], mine, q, onlyMine), [products.data, mine, q, onlyMine]);
+  const qtyOf = new Map(lines.map((l) => [l.product_id, l.qty]));
   const add = (id: string) => {
     const at = lines.findIndex((l) => l.product_id === id);
-    setLines(at >= 0 ? lines.map((l, i) => (i === at ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l)) : [...lines, { product_id: id, qty: "1", price: String(lastPrice(id) ?? "") }]);
+    setLines(at >= 0 ? lines.map((l, i) => (i === at ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l)) : [...lines, { product_id: id, qty: "1", price: String(lastPrice(history, id, f.currency, f.supplier) ?? "") }]);
     setQ("");
   };
   const upd = (i: number, k: "qty" | "price", v: string) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
@@ -80,7 +76,7 @@ export function PurchaseForm({ from, copy, supplier, suppliers, rate, history, o
         </DialogHeader>
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <div><Label>Ta'minotchi</Label><Pick value={f.supplier} onChange={(v) => setF({ ...f, supplier: v })} options={suppliers.map((s) => ({ value: s.id, label: s.name }))} /></div>
+            <div><Label>Ta'minotchi</Label><Pick value={f.supplier} onChange={(v) => { setF({ ...f, supplier: v }); setTab(null); }} options={suppliers.map((s) => ({ value: s.id, label: s.name }))} /></div>
             <div><Label htmlFor="p-date">Hujjat sanasi</Label><Input id="p-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
             <div><Label htmlFor="p-exp">Kutilayotgan sana</Label><Input id="p-exp" type="date" value={f.expected} onChange={(e) => setF({ ...f, expected: e.target.value })} /></div>
             <div><Label>Valyuta</Label><Pick value={f.currency} onChange={(v) => { setF({ ...f, currency: v, paid: "" }); if (lines.length) { setLines(lines.map((l) => ({ ...l, price: "" }))); toast.info("Valyuta o'zgardi: narxlarni qayta kiriting"); } }} options={CURRENCIES} /></div>
@@ -88,20 +84,31 @@ export function PurchaseForm({ from, copy, supplier, suppliers, rate, history, o
             <div><Label htmlFor="p-note">Izoh</Label><Input id="p-note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
           </div>
 
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="pl-9" aria-label="Tovar qidirish" placeholder="Tovar qo'shish: nomi, artikul yoki shtrix-kod" value={q} onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const hit = (products.data ?? []).find((p) => p.barcode === q.trim()) ?? found[0]; if (hit) add(hit.id); } }} />
-            {q.trim() && (
-              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border bg-popover shadow-card">
-                {found.map((p) => (
-                  <button key={p.id} type="button" className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => add(p.id)}>
-                    <span className="font-medium">{p.name}</span><span className="shrink-0 text-xs text-muted-foreground">omborda {fmtNum(stock.get(p.id) ?? 0)} {p.unit}</span>
-                  </button>
-                ))}
-                {!found.length && <p className="px-3 py-2 text-sm text-muted-foreground">Bunday tovar topilmadi. Uni avval "Tovarlar" bo'limida qo'shing.</p>}
+          <div className="rounded-xl border">
+            <div className="flex flex-wrap items-center gap-2 border-b p-2">
+              <div className="relative min-w-52 flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input className="pl-9" aria-label="Tovar qidirish" placeholder="Tovar qo'shish: nomi, artikul yoki shtrix-kod" value={q} onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const hit = (products.data ?? []).find((p) => p.barcode === q.trim()) ?? (q.trim() ? shown[0] : undefined); if (hit) add(hit.id); } }} />
               </div>
-            )}
+              {([["mine", `Shu ta'minotchi tovarlari (${mine.size})`], ["all", `Hamma tovar (${products.data?.length ?? 0})`]] as const).map(([k, l]) => (
+                <Button key={k} type="button" size="sm" variant={!q.trim() && onlyMine === (k === "mine") ? "default" : "outline"} disabled={k === "mine" && !f.supplier} onClick={() => { setTab(k); setQ(""); }}>{l}</Button>
+              ))}
+            </div>
+            <div className="max-h-52 overflow-y-auto" role="group" aria-label="Tovarlar ro'yxati">
+              {products.isPending ? <p className="p-4 text-center text-sm text-muted-foreground">Yuklanmoqda…</p> : shown.slice(0, 200).map((p) => {
+                const price = lastPrice(history, p.id, f.currency, f.supplier), n = qtyOf.get(p.id);
+                return (
+                  <button key={p.id} type="button" className={`flex w-full items-center gap-3 border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted ${n !== undefined ? "bg-emerald-50" : ""}`} onClick={() => add(p.id)}>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span>{(p.sku || p.brand) && <span className="block truncate text-xs text-muted-foreground">{[p.sku, p.brand].filter(Boolean).join(" · ")}</span>}</span>
+                    <span className="shrink-0 text-right text-xs text-muted-foreground">omborda {fmtNum(stock.get(p.id) ?? 0)} {p.unit}{price !== null && <span className="block">oxirgi narx {fmtMoney(price, f.currency)}</span>}</span>
+                    {n !== undefined ? <span className="w-14 shrink-0 text-right text-xs font-semibold text-emerald-700">+{n || 0}</span> : <Plus className="ml-10 size-4 shrink-0 text-primary" />}
+                  </button>
+                );
+              })}
+              {shown.length > 200 && <p className="p-2 text-center text-xs text-muted-foreground">Yana {shown.length - 200} ta tovar bor, qidiruvdan foydalaning.</p>}
+              {products.isSuccess && !shown.length && <p className="p-4 text-center text-sm text-muted-foreground">{q.trim() ? "Bunday tovar topilmadi. Uni avval \"Tovarlar\" bo'limida qo'shing." : onlyMine ? "Bu ta'minotchidan hali tovar olinmagan. \"Hamma tovar\"dan tanlang, keyingi safar shu yerda chiqadi." : "Hali tovar yo'q. Uni \"Tovarlar\" bo'limida qo'shing."}</p>}
+            </div>
           </div>
 
           <div className="overflow-x-auto rounded-xl border">
@@ -121,7 +128,7 @@ export function PurchaseForm({ from, copy, supplier, suppliers, rate, history, o
                 ))}
               </tbody>
             </table>
-            {!lines.length && <p className="p-6 text-center text-sm text-muted-foreground">Yuqoridagi qidiruvdan tovar qo'shing.</p>}
+            {!lines.length && <p className="p-6 text-center text-sm text-muted-foreground">Yuqoridagi ro'yxatdan tovarni bosing.</p>}
           </div>
 
           <div className="flex flex-wrap items-end justify-between gap-4">
