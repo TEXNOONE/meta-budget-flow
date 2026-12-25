@@ -35,7 +35,7 @@ function Page() {
   const rate = useRate().data ?? 0;
   const branches = useBranches().data;
   const deposit = useSuspenseQuery(depositQuery).data;
-  const docsQ = useQuery({ queryKey: ["cash_docs"], enabled: !!me, queryFn: () => allRows((a, b) => supabase.from("cash_docs").select("*").order("date", { ascending: false }).order("number", { ascending: false }).range(a, b)) });
+  const docsQ = useQuery({ queryKey: ["cash_docs"], enabled: !!me, queryFn: () => allRows((a, b) => supabase.from("cash_docs").select("*, purchases(supplier_id)").order("date", { ascending: false }).order("number", { ascending: false }).range(a, b)) });
   const emps = useQuery({ queryKey: ["employees"], enabled: !!me && !isBranch, queryFn: async () => { const { data, error } = await supabase.from("employees").select("id,name").order("is_owner", { ascending: false }).order("name"); if (error) throw error; return data; } }).data;
   const sups = useQuery({ queryKey: ["supplier-names"], enabled: isMgr, queryFn: async () => { const { data, error } = await supabase.rpc("supplier_names"); if (error) throw error; return data; } }).data;
   const people = useQuery({ queryKey: ["people"], enabled: isMgr, queryFn: async () => new Map(((await supabase.from("profiles").select("id, full_name, email")).data ?? []).map((p) => [p.id, p.full_name || p.email || ""])) }).data;
@@ -51,7 +51,7 @@ function Page() {
   const centralId = (branches ?? []).find((b) => b.is_central)?.id ?? null;
   const docs = useMemo<Doc[]>(() => {
     const sup = new Map((sups ?? []).map((x) => [x.id, x.name])), emp = new Map((emps ?? []).map((x) => [x.id, x.name])), br = new Map((branches ?? []).map((x) => [x.id, x.name]));
-    return (docsQ.data ?? []).map((d) => ({ ...d, amount: Number(d.amount), who: (d.supplier_id && sup.get(d.supplier_id)) || (d.employee_id && emp.get(d.employee_id)) || d.party || "", place: br.get(d.branch_id ?? d.for_branch_id ?? "") ?? "" }));
+    return (docsQ.data ?? []).map(({ purchases, ...d }) => ({ ...d, amount: Number(d.amount), who: sup.get(d.supplier_id ?? purchases?.supplier_id ?? "") || (d.employee_id && emp.get(d.employee_id)) || d.party || "", place: br.get(d.branch_id ?? d.for_branch_id ?? "") ?? "" }));
   }, [docsQ.data, sups, emps, branches]);
   const ctx: CashCtx = {
     isOwner: !!me?.isOwner, isMgr, branchId: isBranch ? (me?.branchId ?? "") : null, rate, docs,
