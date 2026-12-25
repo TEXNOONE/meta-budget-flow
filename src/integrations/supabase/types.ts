@@ -441,28 +441,46 @@ export type Database = {
       }
       inventories: {
         Row: {
+          blind: boolean
           branch_id: string
           created_at: string
           created_by: string | null
           date: string
+          group_name: string | null
           id: string
           note: string | null
+          number: number
+          posted_at: string | null
+          posted_by: string | null
+          status: string
         }
         Insert: {
+          blind?: boolean
           branch_id: string
           created_at?: string
           created_by?: string | null
           date?: string
+          group_name?: string | null
           id?: string
           note?: string | null
+          number?: number
+          posted_at?: string | null
+          posted_by?: string | null
+          status?: string
         }
         Update: {
+          blind?: boolean
           branch_id?: string
           created_at?: string
           created_by?: string | null
           date?: string
+          group_name?: string | null
           id?: string
           note?: string | null
+          number?: number
+          posted_at?: string | null
+          posted_by?: string | null
+          status?: string
         }
         Relationships: [
           {
@@ -474,8 +492,33 @@ export type Database = {
           },
         ]
       }
+      inventory_item_costs: {
+        Row: {
+          cost_uzs: number
+          item_id: string
+        }
+        Insert: {
+          cost_uzs: number
+          item_id: string
+        }
+        Update: {
+          cost_uzs?: number
+          item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_item_costs_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: true
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_items: {
         Row: {
+          counted_at: string
+          counted_by: string | null
           counted_qty: number
           id: string
           inventory_id: string
@@ -483,6 +526,8 @@ export type Database = {
           system_qty: number
         }
         Insert: {
+          counted_at?: string
+          counted_by?: string | null
           counted_qty: number
           id?: string
           inventory_id: string
@@ -490,6 +535,8 @@ export type Database = {
           system_qty: number
         }
         Update: {
+          counted_at?: string
+          counted_by?: string | null
           counted_qty?: number
           id?: string
           inventory_id?: string
@@ -1460,10 +1507,11 @@ export type Database = {
       my_branch: { Args: never; Returns: string }
       my_role: { Args: never; Returns: Database["public"]["Enums"]["erp_role"] }
       open_shift: { Args: { _b: string; _opening: number }; Returns: string }
-      post_inventory: {
-        Args: { _b: string; _items: Json; _note: string }
-        Returns: string
-      }
+      cancel_inventory: { Args: { _id: string }; Returns: undefined }
+      count_inventory: { Args: { _add: boolean; _id: string; _product: string; _qty: number | null }; Returns: number | null }
+      finish_inventory: { Args: { _id: string; _zero_rest: boolean }; Returns: undefined }
+      start_inventory: { Args: { _b: string; _blind: boolean; _group: string; _note: string }; Returns: string }
+      submit_inventory: { Args: { _back: boolean; _id: string }; Returns: undefined }
       cancel_purchase: { Args: { _id: string; _refund: boolean }; Returns: undefined }
       post_purchase: { Args: { _id: string }; Returns: undefined }
       purchase_debts: {

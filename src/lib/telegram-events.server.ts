@@ -146,9 +146,10 @@ export async function buildEvent(kind: EventKind, id: string): Promise<Built | n
     const { data: v } = await supabaseAdmin.from("inventories").select("*, inventory_items(system_qty,counted_qty,products(name,unit))").eq("id", id).maybeSingle();
     if (!v) return null;
     const diff = v.inventory_items.filter((i) => Number(i.counted_qty) !== Number(i.system_qty));
-    return { title: "Inventarizatsiya", reports: ["stock", "branch_stock"], createdBy: v.created_by, createdAt: v.created_at,
-      caption: `📋 <b>Inventarizatsiya</b> — ${names.get(v.branch_id)}\n${v.inventory_items.length} ta tovar sanaldi, ${diff.length} tasida farq`,
-      lines: [{ h: `Filial: ${names.get(v.branch_id)}` }, `Sana: ${v.date}`, { h: "Sanoq natijasi" }, ...v.inventory_items.map((i) => { const d = Number(i.counted_qty) - Number(i.system_qty); return `${i.products?.name}: tizimda ${fmt(Number(i.system_qty))}, sanaldi ${fmt(Number(i.counted_qty))}${d ? ` (farq ${d > 0 ? "+" : ""}${fmt(d)})` : ""}`; })] };
+    const short = diff.filter((i) => Number(i.counted_qty) < Number(i.system_qty)).length;
+    return { title: `Inventarizatsiya ${v.number}`, reports: ["stock", "branch_stock"], createdBy: v.posted_by ?? v.created_by, createdAt: v.posted_at ?? v.created_at,
+      caption: `📋 <b>Inventarizatsiya</b> — ${names.get(v.branch_id)}\n${v.inventory_items.length} ta tovar sanaldi, ${diff.length} tasida farq (kamomad ${short}, ortiqcha ${diff.length - short})`,
+      lines: [{ h: `Filial: ${names.get(v.branch_id)}` }, `Sana: ${v.date}`, ...(v.group_name ? [`Guruh: ${v.group_name}`] : []), ...(v.status === "cancelled" ? [{ b: "HUJJAT BEKOR QILINGAN" }] : v.status === "posted" ? [] : [{ b: "Hali tasdiqlanmagan" }]), { h: "Sanoq natijasi" }, ...v.inventory_items.map((i) => { const d = Number(i.counted_qty) - Number(i.system_qty); return `${i.products?.name}: tizimda ${fmt(Number(i.system_qty))}, sanaldi ${fmt(Number(i.counted_qty))}${d ? ` (farq ${d > 0 ? "+" : ""}${fmt(d)})` : ""}`; })] };
   }
   const { data: s } = await supabaseAdmin.from("cash_shifts").select("*").eq("id", id).maybeSingle();
   if (!s || s.status !== "closed" || !s.closed_at) return null;
