@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/xarid")({
   head: () => ({ meta: [{ title: "Xarid — MTG" }, { name: "description", content: "Ta'minotchidan tovar xaridi markaziy omborga." }] }),
+  validateSearch: (s: Record<string, unknown>): { doc?: string; supplier?: string } => ({ ...(typeof s["doc"] === "string" ? { doc: s["doc"] } : {}), ...(typeof s["supplier"] === "string" ? { supplier: s["supplier"] } : {}) }),
   component: Page,
 });
 
@@ -42,8 +43,10 @@ function Page() {
     },
   });
   const [flt, setFlt] = useState(NO_FILTER);
-  const [view, setView] = useState<string | null>(null);
-  const [form, setForm] = useState<{ from: PurchaseRow | null; copy: boolean } | null>(null);
+  // Links from the supplier card: ?doc= opens a document, ?supplier= starts a purchase from that supplier.
+  const link = Route.useSearch();
+  const [view, setView] = useState<string | null>(link.doc ?? null);
+  const [form, setForm] = useState<{ from: PurchaseRow | null; copy: boolean; supplier?: string | undefined } | null>(link.supplier ? { from: null, copy: false, supplier: link.supplier } : null);
   const del = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("purchases").delete().eq("id", id); if (error) throw error; },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["purchases"] }); toast.success("Buyurtma o'chirildi"); },
@@ -59,7 +62,7 @@ function Page() {
     (!flt.from || p.date >= flt.from) && (!flt.to || p.date <= flt.to) &&
     (!s || String(p.number) === s.replace("№", "") || nameOf(p).toLowerCase().includes(s) || p.note?.toLowerCase().includes(s) || p.purchase_items.some((i) => i.products?.name.toLowerCase().includes(s))));
   const sums = ["USD", "UZS"].map((c) => { const x = rows.filter((p) => p.status === "posted" && p.currency === c); return { c, n: x.length, total: x.reduce((a, p) => a + Number(p.total), 0), debt: x.reduce((a, p) => a + p.debt, 0) }; }).filter((x) => x.n);
-  const opened = all.find((p) => p.id === view);
+  const opened = all.find((p) => p.id === view && p.status !== "draft");
   const today = tashkentToday();
   return (
     <AppShell title="Xarid" roles={["owner", "seo"]} actions={<Button variant="hero" disabled={!rate} onClick={() => setForm({ from: null, copy: false })}><Plus /> Yangi xarid</Button>}>
@@ -97,7 +100,7 @@ function Page() {
         </Table>
       )}
       {sums.length > 0 && <div className="mt-3 flex flex-wrap justify-end gap-x-6 gap-y-1 text-sm">{sums.map((x) => <p key={x.c}>Qabul qilingan {x.n} ta: <b>{fmtMoney(x.total, x.c)}</b> · qarz <b className={x.debt > 0 ? "text-destructive" : ""}>{fmtMoney(x.debt, x.c)}</b></p>)}</div>}
-      {form && rate && <PurchaseForm key={form.from?.id ?? "new"} from={form.from} copy={form.copy} suppliers={suppliers.data ?? []} rate={rate} history={all} onClose={() => setForm(null)} />}
+      {form && rate && <PurchaseForm key={form.from?.id ?? "new"} from={form.from} copy={form.copy} supplier={form.supplier} suppliers={(suppliers.data ?? []).filter((x) => !x.archived || x.id === form.from?.supplier_id)} rate={rate} history={all} onClose={() => setForm(null)} />}
       {opened && <PurchaseView key={opened.id} p={opened} supplier={nameOf(opened)} isOwner={!!me?.isOwner} onCopy={() => { setView(null); setForm({ from: opened, copy: true }); }} onClose={() => setView(null)} />}
       <div className="mt-6"><TelegramSections reports={PAGE_REPORTS.purchases} /></div>
     </AppShell>

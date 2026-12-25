@@ -36,6 +36,34 @@ export const getDocPdf = createServerFn({ method: "POST" })
     return { base64: Buffer.from(bytes).toString("base64"), filename: `${e.title.replace(/[^A-Za-z0-9]+/g, "_")}_${e.createdAt.slice(0, 10)}.pdf` };
   });
 
+/** Reconciliation statement (akt sverka) for one supplier and period. */
+export const getSupplierPdf = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid(), from: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/), to: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: mgr } = await context.supabase.rpc("is_mgr");
+    if (!mgr) throw new Error("Ruxsat yo'q");
+    const [names, st] = await Promise.all([context.supabase.rpc("supplier_names"), context.supabase.rpc("supplier_statement", { _supplier: data.id })]);
+    if (names.error || st.error) throw new Error("Ma'lumot yuklanmadi");
+    const name = names.data.find((x) => x.id === data.id)?.name;
+    if (!name) throw new Error("Ta'minotchi topilmadi");
+    const { statement, opName, balanceText } = await import("./supplier");
+    const { fmtMoney } = await import("./brand");
+    const { buildPdf } = await import("./telegram-events.server");
+    // The PDF font has no narrow/no-break spaces.
+    const m = (n: number, c: string) => fmtMoney(n, c).replace(/\s/g, " ");
+    const parts = statement(st.data, data.from, data.to);
+    const lines = parts.flatMap((s) => [
+      { h: s.currency === "USD" ? "Dollar hisobi" : "So'm hisobi" },
+      `Davr boshiga: ${balanceText(s.opening, s.currency).replace(/\s/g, " ")}`,
+      ...s.rows.map((x) => `${x.date}   ${opName(x)}:   ${x.delta > 0 ? "+" : "-"}${m(Math.abs(x.delta), s.currency)}   (qoldiq ${m(x.balance, s.currency)})`),
+      `Qarz oshdi: ${m(s.plus, s.currency)}   Qarz kamaydi: ${m(s.minus, s.currency)}`,
+      { b: `Davr oxiriga: ${balanceText(s.closing, s.currency).replace(/\s/g, " ")}` },
+    ]);
+    const bytes = await buildPdf("Solishtirma dalolatnoma", `${name}   ${data.from || "boshidan"} - ${data.to || "bugungacha"}`, [...(lines.length ? lines : ["Bu davrda hisob-kitob yo'q."]), { h: "Imzolar" }, "MTG: ____________________", " ", `${name}: ____________________`]);
+    return { base64: Buffer.from(bytes).toString("base64"), filename: `Akt_sverka_${name.replace(/[^A-Za-z0-9]+/g, "_")}.pdf` };
+  });
+
 async function assertOwner(ctx: { supabase: any; userId: string }) {
   const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "super_admin" });
   if (!data) throw new Error("Ruxsat yo'q");

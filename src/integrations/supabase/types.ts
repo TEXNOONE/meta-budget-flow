@@ -1028,10 +1028,12 @@ export type Database = {
       suppliers: {
         Row: {
           address: string | null
+          archived: boolean
           bank_account: string | null
           contact_person: string | null
           created_at: string
           email: string | null
+          group_name: string | null
           id: string
           inn: string | null
           name: string
@@ -1041,10 +1043,12 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          archived?: boolean
           bank_account?: string | null
           contact_person?: string | null
           created_at?: string
           email?: string | null
+          group_name?: string | null
           id?: string
           inn?: string | null
           name: string
@@ -1054,10 +1058,12 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          archived?: boolean
           bank_account?: string | null
           contact_person?: string | null
           created_at?: string
           email?: string | null
+          group_name?: string | null
           id?: string
           inn?: string | null
           name?: string
@@ -1481,8 +1487,23 @@ export type Database = {
       supplier_names: {
         Args: never
         Returns: {
+          archived: boolean
+          group_name: string | null
           id: string
           name: string
+        }[]
+      }
+      supplier_statement: {
+        Args: { _supplier: string }
+        Returns: {
+          created_at: string
+          currency: string
+          date: string
+          delta: number
+          kind: string
+          note: string | null
+          number: number | null
+          purchase_id: string | null
         }[]
       }
       touch_presence: { Args: never; Returns: undefined }

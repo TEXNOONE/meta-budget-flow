@@ -23,14 +23,14 @@ type Opt = { id: string; name: string };
 const curLabel = (c: string) => (c === "USD" ? "$" : "so'm");
 
 /** New order / edit order. `from` = edited order, or a source document when `copy` is set. */
-export function PurchaseForm({ from, copy, suppliers, rate, history, onClose }: { from: PurchaseRow | null; copy: boolean; suppliers: Opt[]; rate: number; history: PurchaseRow[]; onClose: () => void }) {
+export function PurchaseForm({ from, copy, supplier, suppliers, rate, history, onClose }: { from: PurchaseRow | null; copy: boolean; supplier?: string | undefined; suppliers: Opt[]; rate: number; history: PurchaseRow[]; onClose: () => void }) {
   const qc = useQueryClient();
   const notify = useServerFn(notifyEvent);
   const products = useProducts();
   const central = (useBranches().data ?? []).find((b) => b.is_central)?.id ?? "";
   const stock = new Map((useStock(central).data ?? []).map((s) => [s.product_id, Number(s.qty)]));
   const editId = from && !copy ? from.id : null;
-  const [f, setF] = useState({ supplier: from?.supplier_id ?? "", currency: from?.currency ?? "USD", rate: String(editId && from ? Number(from.rate) : rate), date: tashkentToday(), expected: (editId && from?.expected_date) || "", note: (editId && from?.note) || "", paid: "" });
+  const [f, setF] = useState({ supplier: from?.supplier_id ?? supplier ?? "", currency: from?.currency ?? "USD", rate: String(editId && from ? Number(from.rate) : rate), date: tashkentToday(), expected: (editId && from?.expected_date) || "", note: (editId && from?.note) || "", paid: "" });
   const [lines, setLines] = useState<DocLine[]>(() => (from?.purchase_items ?? []).map((i) => ({ product_id: i.product_id, qty: String(Number(i.qty)), price: String(Number(i.price)) })));
   const [q, setQ] = useState("");
   const byId = useMemo(() => new Map((products.data ?? []).map((p) => [p.id, p])), [products.data]);

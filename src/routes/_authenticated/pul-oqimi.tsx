@@ -60,7 +60,7 @@ function Page() {
   });
   const del = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("cash_docs").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["cash_docs"] }),
+    onSuccess: () => qc.invalidateQueries(),
     onError: (e) => toast.error(errMsg(e)),
   });
   const allRows = docs.data ?? [];
@@ -111,7 +111,7 @@ function Page() {
             <div><Label>Valyuta</Label><Pick value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={CURRENCIES} /></div>
             <div><Label>Summa</Label><Input type="number" min={0} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
             <div><Label>Sana</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-            {!isBranch && f.category === "xarid" && <div className="col-span-2"><Label>Ta'minotchi</Label><Pick value={f.supplier} onChange={(v) => setF({ ...f, supplier: v })} options={(sups.data ?? []).map((x) => ({ value: x.id, label: x.name }))} placeholder="Ta'minotchini tanlang" className="w-full" /></div>}
+            {!isBranch && f.category === "xarid" && <div className="col-span-2"><Label>Ta'minotchi</Label><Pick value={f.supplier} onChange={(v) => setF({ ...f, supplier: v })} options={(sups.data ?? []).filter((x) => !x.archived).map((x) => ({ value: x.id, label: x.name }))} placeholder="Ta'minotchini tanlang" className="w-full" /></div>}
             {!isBranch && ["ijara", "kommunal"].includes(f.category) && <div><Label>Filial yoki markaziy ombor</Label><BranchPick value={f.branch} onChange={(v) => setF({ ...f, branch: v })} className="w-full" /></div>}
             {!isBranch && <p className="col-span-2 text-xs text-muted-foreground">Hujjat umumiy kassadan yoziladi.</p>}
             <div className="col-span-2"><Label>Izoh</Label><Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
