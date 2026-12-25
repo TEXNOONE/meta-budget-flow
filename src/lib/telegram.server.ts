@@ -177,7 +177,7 @@ async function purchasesReport() {
     supabaseAdmin.from("suppliers").select("id,name"),
   ]);
   const n = new Map((sup ?? []).map((s) => [s.id, s.name]));
-  const lines = (data ?? []).map((p) => `• ${p.date} — ${n.get(p.supplier_id ?? "") ?? "—"}: ${p.currency === "USD" ? "$" + fmt(Number(p.total)) : so(Number(p.total))}${p.status === "draft" ? " (qoralama)" : ""}`);
+  const lines = (data ?? []).map((p) => `• ${p.date} — ${n.get(p.supplier_id ?? "") ?? "—"}: ${p.currency === "USD" ? "$" + fmt(Number(p.total)) : so(Number(p.total))}${p.status === "draft" ? " (buyurtma)" : p.status === "cancelled" ? " (bekor qilingan)" : ""}`);
   return `🧾 <b>Oxirgi xarid hujjatlari</b>\n\n${lines.join("\n") || "Xaridlar yo'q."}`;
 }
 

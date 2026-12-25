@@ -113,6 +113,7 @@ export type Database = {
           kind: string
           note: string | null
           payment: string
+          purchase_id: string | null
           receipt_id: string | null
           supplier_id: string | null
         }
@@ -129,6 +130,7 @@ export type Database = {
           kind: string
           note?: string | null
           payment?: string
+          purchase_id?: string | null
           receipt_id?: string | null
           supplier_id?: string | null
         }
@@ -145,6 +147,7 @@ export type Database = {
           kind?: string
           note?: string | null
           payment?: string
+          purchase_id?: string | null
           receipt_id?: string | null
           supplier_id?: string | null
         }
@@ -161,6 +164,13 @@ export type Database = {
             columns: ["employee_id"]
             isOneToOne: false
             referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cash_docs_purchase_id_fkey"
+            columns: ["purchase_id"]
+            isOneToOne: false
+            referencedRelation: "purchases"
             referencedColumns: ["id"]
           },
           {
@@ -777,9 +787,13 @@ export type Database = {
           created_by: string | null
           currency: string
           date: string
+          expected_date: string | null
           id: string
           note: string | null
+          number: number
           paid: number | null
+          posted_at: string | null
+          posted_by: string | null
           rate: number
           status: string
           supplier_id: string | null
@@ -790,9 +804,13 @@ export type Database = {
           created_by?: string | null
           currency?: string
           date?: string
+          expected_date?: string | null
           id?: string
           note?: string | null
+          number?: number
           paid?: number | null
+          posted_at?: string | null
+          posted_by?: string | null
           rate?: number
           status?: string
           supplier_id?: string | null
@@ -803,9 +821,13 @@ export type Database = {
           created_by?: string | null
           currency?: string
           date?: string
+          expected_date?: string | null
           id?: string
           note?: string | null
+          number?: number
           paid?: number | null
+          posted_at?: string | null
+          posted_by?: string | null
           rate?: number
           status?: string
           supplier_id?: string | null
@@ -1427,7 +1449,20 @@ export type Database = {
         Args: { _b: string; _items: Json; _note: string }
         Returns: string
       }
+      cancel_purchase: { Args: { _id: string; _refund: boolean }; Returns: undefined }
       post_purchase: { Args: { _id: string }; Returns: undefined }
+      purchase_debts: {
+        Args: never
+        Returns: {
+          debt: number
+          purchase_id: string
+        }[]
+      }
+      receive_purchase: { Args: { _date: string; _id: string; _paid: number | null }; Returns: undefined }
+      save_purchase: {
+        Args: { _doc: Json; _id: string | null; _items: Json; _paid: number | null; _receive: boolean }
+        Returns: string
+      }
       return_sale: { Args: { _items: Json; _sale: string }; Returns: string }
       settle_branch_shifts: {
         Args: { _date: string; _items: Json }

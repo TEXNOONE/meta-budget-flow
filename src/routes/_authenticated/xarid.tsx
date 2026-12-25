@@ -2,96 +2,103 @@ import { TelegramSections, PAGE_REPORTS } from "@/components/TelegramChannels";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
-import { notifyEvent } from "@/lib/telegram.functions";
-import { DocPdf } from "@/components/DocPdf";
 import { AppShell, useMe } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { CURRENCIES, LinesEditor, Pick, Table, errMsg, useRate, validLines, type Line } from "@/components/erp";
+import { Pick, Table, errMsg, useRate } from "@/components/erp";
+import { PurchaseForm, PurchaseView, type PurchaseRow } from "@/components/PurchaseDialogs";
 import { fmtMoney } from "@/lib/brand";
+import { PAY_LABEL, STATUS_LABEL, payState, tashkentToday, type PayState } from "@/lib/purchase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/xarid")({
   head: () => ({ meta: [{ title: "Xarid — MTG" }, { name: "description", content: "Ta'minotchidan tovar xaridi markaziy omborga." }] }),
   component: Page,
 });
 
+const STATUS_CLS: Record<string, string> = { draft: "bg-amber-100 text-amber-900", posted: "bg-emerald-100 text-emerald-900", cancelled: "bg-muted text-muted-foreground" };
+const PAY_CLS: Record<PayState, string> = { none: "bg-red-100 text-red-900", part: "bg-amber-100 text-amber-900", full: "bg-emerald-100 text-emerald-900" };
+const Badge = ({ cls, children }: { cls: string | undefined; children: string }) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${cls ?? ""}`}>{children}</span>;
+const NO_FILTER = { q: "", supplier: "all", status: "all", pay: "all", from: "", to: "" };
+
 function Page() {
   const me = useMe().data;
   const qc = useQueryClient();
-  const notify = useServerFn(notifyEvent);
-  const rate = useRate().data ?? 12800;
-  const suppliers = useQuery({ queryKey: ["supplier-names"], enabled: !!me?.isMgr, queryFn: async () => (await supabase.rpc("supplier_names")).data ?? [] });
-  const list = useQuery({ queryKey: ["purchases"], enabled: !!me?.isMgr, queryFn: async () => (await supabase.from("purchases").select("*, purchase_items(qty, price, products(name))").order("created_at", { ascending: false })).data ?? [] });
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ supplier: "", currency: "USD", rate: "", date: new Date().toISOString().slice(0, 10), note: "", paid: "" });
-  const [lines, setLines] = useState<Line[]>([{ product_id: "", qty: "", price: "" }]);
-  const save = useMutation({
-    mutationFn: async () => {
-      const items = validLines(lines);
-      if (!f.supplier) throw new Error("Ta'minotchini tanlang");
-      if (!items.length) throw new Error("Kamida bitta tovar kiriting");
-      const { data: p, error } = await supabase.from("purchases").insert({ supplier_id: f.supplier, currency: f.currency, rate: Number(f.rate || rate), date: f.date, note: f.note || null, paid: f.paid === "" ? null : Math.max(0, Number(f.paid)) }).select("id").single();
-      if (error) throw error;
-      const { error: e2 } = await supabase.from("purchase_items").insert(items.map((l) => ({ purchase_id: p.id, product_id: l.product_id, qty: Number(l.qty), price: Number(l.price || 0) })));
-      if (e2) throw e2;
-      const { error: e3 } = await supabase.rpc("post_purchase", { _id: p.id });
-      if (e3) throw e3;
-      notify({ data: { kind: "purchase", id: p.id } }).catch(() => {});
+  const rate = useRate().data;
+  const suppliers = useQuery({ queryKey: ["supplier-names"], enabled: !!me?.isMgr, queryFn: async () => { const { data, error } = await supabase.rpc("supplier_names"); if (error) throw error; return data; } });
+  const list = useQuery({
+    queryKey: ["purchases"], enabled: !!me?.isMgr,
+    queryFn: async (): Promise<PurchaseRow[]> => {
+      const [p, d] = await Promise.all([
+        supabase.from("purchases").select("*, purchase_items(product_id, qty, price, products(name, unit))").order("date", { ascending: false }).order("number", { ascending: false }),
+        supabase.rpc("purchase_debts"),
+      ]);
+      if (p.error) throw p.error;
+      if (d.error) throw d.error;
+      const debt = new Map(d.data.map((x) => [x.purchase_id, Number(x.debt)]));
+      return p.data.map((x) => ({ ...x, debt: debt.get(x.id) ?? 0 }));
     },
-    onSuccess: () => { qc.invalidateQueries(); setOpen(false); setLines([{ product_id: "", qty: "", price: "" }]); toast.success("Xarid markaziy omborga kirim qilindi"); },
-    onError: (e) => toast.error(errMsg(e)),
   });
+  const [flt, setFlt] = useState(NO_FILTER);
+  const [view, setView] = useState<string | null>(null);
+  const [form, setForm] = useState<{ from: PurchaseRow | null; copy: boolean } | null>(null);
   const del = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("purchases").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["purchases"] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["purchases"] }); toast.success("Buyurtma o'chirildi"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const sName = new Map((suppliers.data ?? []).map((s) => [s.id, s.name]));
-  const rows = list.data ?? [];
-  const total = validLines(lines).reduce((s, l) => s + Number(l.qty) * Number(l.price || 0), 0);
+  const nameOf = (p: PurchaseRow) => (p.supplier_id && sName.get(p.supplier_id)) || "—";
+  const all = list.data ?? [];
+  const s = flt.q.trim().toLowerCase();
+  const rows = all.filter((p) =>
+    (flt.supplier === "all" || p.supplier_id === flt.supplier) && (flt.status === "all" || p.status === flt.status) &&
+    (flt.pay === "all" || (p.status === "posted" && payState(Number(p.total), p.debt) === flt.pay)) &&
+    (!flt.from || p.date >= flt.from) && (!flt.to || p.date <= flt.to) &&
+    (!s || String(p.number) === s.replace("№", "") || nameOf(p).toLowerCase().includes(s) || p.note?.toLowerCase().includes(s) || p.purchase_items.some((i) => i.products?.name.toLowerCase().includes(s))));
+  const sums = ["USD", "UZS"].map((c) => { const x = rows.filter((p) => p.status === "posted" && p.currency === c); return { c, n: x.length, total: x.reduce((a, p) => a + Number(p.total), 0), debt: x.reduce((a, p) => a + p.debt, 0) }; }).filter((x) => x.n);
+  const opened = all.find((p) => p.id === view);
+  const today = tashkentToday();
   return (
-    <AppShell title="Xarid" roles={["owner", "seo"]} actions={<Button variant="hero" onClick={() => setOpen(true)}><Plus /> Yangi xarid</Button>}>
-      <Table head={["Sana", "Ta'minotchi", "Tovarlar", "Summa", "To'langan", "Qarz", "Holat", ""]} empty={rows.length === 0}>
-        {rows.map((p) => (
-          <tr key={p.id} className="border-t align-top">
-            <td className="p-3 text-xs">{p.date}</td>
-            <td className="p-3 font-semibold">{(p.supplier_id && sName.get(p.supplier_id)) ?? "—"}</td>
-            <td className="p-3 text-xs">{p.purchase_items.map((i, k) => <p key={k}>{i.products?.name} × {Number(i.qty)} — {fmtMoney(Number(i.price), p.currency)}</p>)}</td>
-            <td className="p-3 font-semibold">{fmtMoney(Number(p.total), p.currency)}{p.currency === "USD" && <p className="text-xs text-muted-foreground">kurs {Number(p.rate)}</p>}</td>
-            <td className="p-3">{fmtMoney(Number(p.paid ?? p.total), p.currency)}</td>
-            <td className={`p-3 font-semibold ${Number(p.total) - Number(p.paid ?? p.total) > 0 ? "text-destructive" : "text-muted-foreground"}`}>{fmtMoney(Math.max(0, Number(p.total) - Number(p.paid ?? p.total)), p.currency)}</td>
-            <td className="p-3 text-xs">{p.status === "posted" ? "Omborga kirgan" : "Qoralama"}</td>
-            <td className="p-3 whitespace-nowrap"><DocPdf kind="purchase" id={p.id} />{me?.isOwner && <Button size="icon" variant="ghost" onClick={() => confirm("Hujjat o'chirilsinmi? (ombor qoldig'i qaytarilmaydi)") && del.mutate(p.id)}><Trash2 /></Button>}</td>
-          </tr>
-        ))}
-      </Table>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader><DialogTitle>Yangi xarid hujjati</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>Ta'minotchi</Label><Pick value={f.supplier} onChange={(v) => setF({ ...f, supplier: v })} options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name }))} /></div>
-              <div><Label>Sana</Label><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-              <div><Label>Valyuta</Label><Pick value={f.currency} onChange={(v) => setF({ ...f, currency: v })} options={CURRENCIES} /></div>
-              <div><Label>Kurs (1 $ = so'm)</Label><Input type="number" placeholder={String(rate)} value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} /></div>
-            </div>
-            <Label>Tovarlar (narx — {f.currency === "USD" ? "$" : "so'm"}da)</Label>
-            <LinesEditor lines={lines} setLines={setLines} withPrice priceLabel="Narx" />
-            <p className="text-right font-semibold">Jami: {fmtMoney(total, f.currency)}</p>
-            <div className="grid grid-cols-2 items-end gap-3">
-              <div><Label>To'langan summa ({f.currency === "USD" ? "$" : "so'm"})</Label><Input type="number" min={0} placeholder={`Bo'sh = to'liq (${total})`} value={f.paid} onChange={(e) => setF({ ...f, paid: e.target.value })} /></div>
-              <p className={`pb-2 text-sm font-semibold ${f.paid !== "" && total - Number(f.paid) > 0 ? "text-destructive" : "text-muted-foreground"}`}>{f.paid !== "" && total - Number(f.paid) > 0 ? `Ta'minotchidan qarz: ${fmtMoney(total - Number(f.paid), f.currency)}` : "To'liq to'lanadi"}</p>
-            </div>
-          </div>
-          <DialogFooter><Button variant="hero" disabled={save.isPending} onClick={() => save.mutate()}>Tasdiqlash va omborga kirim</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+    <AppShell title="Xarid" roles={["owner", "seo"]} actions={<Button variant="hero" disabled={!rate} onClick={() => setForm({ from: null, copy: false })}><Plus /> Yangi xarid</Button>}>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-64"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" aria-label="Qidirish" placeholder="Raqam, ta'minotchi, tovar" value={flt.q} onChange={(e) => setFlt({ ...flt, q: e.target.value })} /></div>
+        <Pick className="w-48" value={flt.supplier} onChange={(v) => setFlt({ ...flt, supplier: v })} options={[{ value: "all", label: "Hamma ta'minotchi" }, ...(suppliers.data ?? []).map((x) => ({ value: x.id, label: x.name }))]} />
+        <Pick className="w-44" value={flt.status} onChange={(v) => setFlt({ ...flt, status: v })} options={[{ value: "all", label: "Hamma holat" }, ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
+        <Pick className="w-44" value={flt.pay} onChange={(v) => setFlt({ ...flt, pay: v })} options={[{ value: "all", label: "Hamma to'lov" }, ...Object.entries(PAY_LABEL).map(([value, label]) => ({ value, label }))]} />
+        <Input className="w-40" type="date" aria-label="Sanadan" value={flt.from} onChange={(e) => setFlt({ ...flt, from: e.target.value })} />
+        <Input className="w-40" type="date" aria-label="Sanagacha" value={flt.to} onChange={(e) => setFlt({ ...flt, to: e.target.value })} />
+        {JSON.stringify(flt) !== JSON.stringify(NO_FILTER) && <Button variant="ghost" size="sm" onClick={() => setFlt(NO_FILTER)}>Tozalash</Button>}
+      </div>
+      {list.isError || suppliers.isError ? (
+        <div className="rounded-2xl border border-destructive/40 bg-card p-6 text-sm"><p className="font-semibold text-destructive">Xaridlar yuklanmadi</p><p className="mb-3 text-muted-foreground">{errMsg(list.error ?? suppliers.error)}</p><Button variant="outline" size="sm" onClick={() => { void list.refetch(); void suppliers.refetch(); }}>Qayta urinish</Button></div>
+      ) : list.isPending ? <p className="p-8 text-center text-muted-foreground">Yuklanmoqda…</p> : (
+        <Table head={["№", "Sana", "Ta'minotchi", "Tovarlar", "Summa", "To'langan", "Qarz", "Holat", "To'lov", ""]} empty={rows.length === 0}>
+          {rows.map((p) => {
+            const posted = p.status === "posted", show = () => (p.status === "draft" ? setForm({ from: p, copy: false }) : setView(p.id));
+            const late = p.status === "draft" && p.expected_date && p.expected_date < today;
+            return (
+              <tr key={p.id} className="cursor-pointer border-t hover:bg-muted/40" onClick={show}>
+                <td className="p-3"><button className="font-semibold text-primary underline-offset-2 hover:underline" onClick={(e) => { e.stopPropagation(); show(); }}>{p.number}</button></td>
+                <td className="whitespace-nowrap p-3 text-xs">{p.date}{p.status === "draft" && p.expected_date && <p className={late ? "font-semibold text-destructive" : "text-muted-foreground"}>{late ? "kechikdi: " : "kutilmoqda: "}{p.expected_date}</p>}</td>
+                <td className="p-3 font-semibold">{nameOf(p)}</td>
+                <td className="p-3 text-xs">{p.purchase_items[0]?.products?.name}{p.purchase_items.length > 1 && <span className="text-muted-foreground"> va yana {p.purchase_items.length - 1} ta</span>}</td>
+                <td className="whitespace-nowrap p-3 font-semibold">{fmtMoney(Number(p.total), p.currency)}</td>
+                <td className="whitespace-nowrap p-3">{posted ? fmtMoney(Number(p.total) - p.debt, p.currency) : "—"}</td>
+                <td className={`whitespace-nowrap p-3 font-semibold ${p.debt > 0 ? "text-destructive" : "text-muted-foreground"}`}>{posted ? fmtMoney(p.debt, p.currency) : "—"}</td>
+                <td className="p-3"><Badge cls={STATUS_CLS[p.status]}>{STATUS_LABEL[p.status] ?? p.status}</Badge></td>
+                <td className="p-3">{posted && <Badge cls={PAY_CLS[payState(Number(p.total), p.debt)]}>{PAY_LABEL[payState(Number(p.total), p.debt)]}</Badge>}</td>
+                <td className="p-3">{p.status === "draft" && me?.isOwner && <Button size="icon" variant="ghost" aria-label="Buyurtmani o'chirish" onClick={(e) => { e.stopPropagation(); if (confirm(`Buyurtma №${p.number} o'chirilsinmi?`)) del.mutate(p.id); }}><Trash2 /></Button>}</td>
+              </tr>
+            );
+          })}
+        </Table>
+      )}
+      {sums.length > 0 && <div className="mt-3 flex flex-wrap justify-end gap-x-6 gap-y-1 text-sm">{sums.map((x) => <p key={x.c}>Qabul qilingan {x.n} ta: <b>{fmtMoney(x.total, x.c)}</b> · qarz <b className={x.debt > 0 ? "text-destructive" : ""}>{fmtMoney(x.debt, x.c)}</b></p>)}</div>}
+      {form && rate && <PurchaseForm key={form.from?.id ?? "new"} from={form.from} copy={form.copy} suppliers={suppliers.data ?? []} rate={rate} history={all} onClose={() => setForm(null)} />}
+      {opened && <PurchaseView key={opened.id} p={opened} supplier={nameOf(opened)} isOwner={!!me?.isOwner} onCopy={() => { setView(null); setForm({ from: opened, copy: true }); }} onClose={() => setView(null)} />}
       <div className="mt-6"><TelegramSections reports={PAGE_REPORTS.purchases} /></div>
     </AppShell>
   );
