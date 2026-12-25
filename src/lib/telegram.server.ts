@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizePhone } from "./phone";
-import { ROLE_LABELS, NON_EXPENSE, cashBalance, monthRange, netProfit, payroll, payrollBalance, toUZS, type Role } from "./erp";
+import { ROLE_LABELS, NON_EXPENSE, TRANSFER, cashBalance, monthRange, netProfit, payroll, payrollBalance, toUZS, type Role } from "./erp";
 
 const APP_URL = (process.env["APP_URL"] ?? "").replace(/\/+$/, "");
 export const WEBHOOK_URL = `${APP_URL}/api/public/telegram/webhook`;
@@ -80,7 +80,7 @@ async function todaySales(me: Me) {
   const own = me.branchId && me.role !== "accountant" ? me.branchId : null;
   let q = supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", dayStartISO());
   if (own) q = q.eq("branch_id", own);
-  let dq = supabaseAdmin.from("cash_docs").select("kind,currency,amount").eq("date", tashkentToday());
+  let dq = supabaseAdmin.from("cash_docs").select("kind,currency,amount").eq("date", tashkentToday()).neq("category", TRANSFER);
   if (own) dq = dq.eq("branch_id", own);
   const [{ data }, { data: docs }, names] = await Promise.all([q, dq, branchNames()]);
   const by = new Map<string, { cash: number; card: number; n: number }>();
@@ -116,13 +116,13 @@ async function todaySales(me: Me) {
 
 async function expensesToday() {
   const [{ data }, names, r] = await Promise.all([
-    supabaseAdmin.from("cash_docs").select("category,currency,amount,branch_id,note").eq("kind", "out").eq("date", tashkentToday()),
+    supabaseAdmin.from("cash_docs").select("category,currency,amount,branch_id:for_branch_id,till:branch_id,note,party").eq("kind", "out").neq("category", TRANSFER).eq("date", tashkentToday()),
     branchNames(), rate(),
   ]);
   if (!data?.length) return `💸 <b>Bugungi chiqimlar</b> (${tashkentToday()})\nChiqim yo'q.`;
   const cat = new Map<string, number>(); let total = 0;
   for (const d of data) { const v = toUZS(Number(d.amount), d.currency, r); total += v; cat.set(d.category, (cat.get(d.category) ?? 0) + v); }
-  const list = data.slice(0, 20).map((d) => `• ${d.category}${d.branch_id ? ` (${names.get(d.branch_id) ?? ""})` : ""}: ${d.currency === "USD" ? "$" + fmt(Number(d.amount)) : so(Number(d.amount))}${d.note ? ` — ${d.note}` : ""}`);
+  const list = data.slice(0, 20).map((d) => `• ${d.category}${d.till ?? d.branch_id ? ` (${names.get((d.till ?? d.branch_id)!) ?? ""})` : ""}${d.party ? ` — ${d.party}` : ""}: ${d.currency === "USD" ? "$" + fmt(Number(d.amount)) : so(Number(d.amount))}${d.note ? ` — ${d.note}` : ""}`);
   return `💸 <b>Bugungi chiqimlar</b> (${tashkentToday()})\n\n${list.join("\n")}\n\n<b>Toifalar bo'yicha</b>\n${[...cat].map(([k, v]) => `• ${k}: ${so(v)}`).join("\n")}\n\n<b>Jami: ${so(total)}</b>`;
 }
 

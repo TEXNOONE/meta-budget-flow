@@ -109,13 +109,18 @@ export type Database = {
           currency: string
           date: string
           employee_id: string | null
+          for_branch_id: string | null
           id: string
+          investment_id: string | null
           kind: string
           note: string | null
+          number: number
+          party: string | null
           payment: string
           purchase_id: string | null
           receipt_id: string | null
           supplier_id: string | null
+          transfer_id: string | null
         }
         Insert: {
           amount: number
@@ -126,13 +131,18 @@ export type Database = {
           currency?: string
           date?: string
           employee_id?: string | null
+          for_branch_id?: string | null
           id?: string
+          investment_id?: string | null
           kind: string
           note?: string | null
+          number?: number
+          party?: string | null
           payment?: string
           purchase_id?: string | null
           receipt_id?: string | null
           supplier_id?: string | null
+          transfer_id?: string | null
         }
         Update: {
           amount?: number
@@ -143,13 +153,18 @@ export type Database = {
           currency?: string
           date?: string
           employee_id?: string | null
+          for_branch_id?: string | null
           id?: string
+          investment_id?: string | null
           kind?: string
           note?: string | null
+          number?: number
+          party?: string | null
           payment?: string
           purchase_id?: string | null
           receipt_id?: string | null
           supplier_id?: string | null
+          transfer_id?: string | null
         }
         Relationships: [
           {
@@ -188,6 +203,99 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      cash_docs_log: {
+        Row: {
+          action: string
+          at: string
+          by_user: string | null
+          id: number
+          new: Json | null
+          number: number
+          old: Json
+        }
+        Insert: {
+          action: string
+          at?: string
+          by_user?: string | null
+          id?: number
+          new?: Json | null
+          number: number
+          old: Json
+        }
+        Update: {
+          action?: string
+          at?: string
+          by_user?: string | null
+          id?: number
+          new?: Json | null
+          number?: number
+          old?: Json
+        }
+        Relationships: []
+      }
+      cash_plans: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          day: number
+          doc_id: string | null
+          done_at: string | null
+          due_date: string
+          employee_id: string | null
+          for_branch_id: string | null
+          id: string
+          kind: string
+          note: string | null
+          party: string | null
+          payment: string
+          repeat: string
+          supplier_id: string | null
+        }
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          day?: number
+          doc_id?: string | null
+          done_at?: string | null
+          due_date: string
+          employee_id?: string | null
+          for_branch_id?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          party?: string | null
+          payment?: string
+          repeat?: string
+          supplier_id?: string | null
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          day?: number
+          doc_id?: string | null
+          done_at?: string | null
+          due_date?: string
+          employee_id?: string | null
+          for_branch_id?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          party?: string | null
+          payment?: string
+          repeat?: string
+          supplier_id?: string | null
+        }
+        Relationships: []
       }
       cash_shifts: {
         Row: {
@@ -1513,6 +1621,7 @@ export type Database = {
       start_inventory: { Args: { _b: string; _blind: boolean; _group: string; _note: string }; Returns: string }
       submit_inventory: { Args: { _back: boolean; _id: string }; Returns: undefined }
       cancel_purchase: { Args: { _id: string; _refund: boolean }; Returns: undefined }
+      pay_plan: { Args: { _amount: number; _date: string; _id: string }; Returns: string }
       post_purchase: { Args: { _id: string }; Returns: undefined }
       purchase_debts: {
         Args: never
@@ -1565,6 +1674,7 @@ export type Database = {
         }[]
       }
       touch_presence: { Args: never; Returns: undefined }
+      transfer_money: { Args: { _date: string; _from: string; _in: number; _note: string; _out: number; _to: string }; Returns: string }
     }
     Enums: {
       app_role: "super_admin" | "user"

@@ -130,10 +130,17 @@ export async function buildEvent(kind: EventKind, id: string): Promise<Built | n
         caption: `${out ? "💸 <b>Ta'minotchiga to'lov</b>" : "💰 <b>Ta'minotchidan qaytim</b>"} — ${d.suppliers?.name ?? ""}\n${money(Number(d.amount), d.currency)}${balText(bal)}`,
         lines: [{ h: `Ta'minotchi: ${d.suppliers?.name ?? ""}` }, `Sana: ${d.date}`, ...(d.note ? [`Izoh: ${d.note}`] : []), { b: `Summa: ${money(Number(d.amount), d.currency)}` }, ...balLines(bal)] };
     }
+    if (d.transfer_id) {
+      const { data: pair } = await supabaseAdmin.from("cash_docs").select("kind,currency,amount,payment").eq("transfer_id", d.transfer_id);
+      const acc = (x: { currency: string; payment: string } | undefined) => (!x ? "" : x.currency === "USD" ? "Dollar" : x.payment === "card" ? "Karta (so'm)" : "Naqd (so'm)");
+      const o = pair?.find((x) => x.kind === "out"), i = pair?.find((x) => x.kind === "in"), swap = o?.currency !== i?.currency;
+      const text = `${acc(o)}: -${money(Number(o?.amount ?? 0), o?.currency ?? "UZS")}`, text2 = `${acc(i)}: +${money(Number(i?.amount ?? 0), i?.currency ?? "UZS")}`;
+      return { title: swap ? "Valyuta ayirboshlash" : "Pul ko'chirish", reports: ["cash"], createdBy: d.created_by, createdAt: d.created_at, caption: `🔁 <b>${swap ? "Valyuta ayirboshlash" : "Pul ko'chirish"}</b>\n${text}\n${text2}`, lines: [`Sana: ${d.date}`, text, text2, ...(d.note ? [`Izoh: ${d.note}`] : [])] };
+    }
     const pay = d.category === "ish haqi", out = d.kind === "out";
-    return { title: out ? "Chiqim hujjati" : "Kirim hujjati", reports: out ? (pay ? ["advances", "payroll"] : ["expenses"]) : ["cash"], createdBy: d.created_by, createdAt: d.created_at,
-      caption: `${out ? "💸 <b>Chiqim</b>" : "💰 <b>Kirim</b>"} — ${d.category}\n${money(Number(d.amount), d.currency)}${d.employees?.name ? `\n${d.employees.name}` : ""}`,
-      lines: [{ h: d.category }, `Sana: ${d.date}`, ...(d.branch_id ? [`Filial: ${names.get(d.branch_id) ?? ""}`] : []), ...(d.employees?.name ? [`Xodim: ${d.employees.name}`] : []), ...(d.note ? [`Izoh: ${d.note}`] : []), { b: `Summa: ${money(Number(d.amount), d.currency)}` }] };
+    return { title: `${out ? "Chiqim" : "Kirim"} hujjati ${d.number}`, reports: out ? (pay ? ["advances", "payroll"] : ["expenses"]) : ["cash"], createdBy: d.created_by, createdAt: d.created_at,
+      caption: `${out ? "💸 <b>Chiqim</b>" : "💰 <b>Kirim</b>"} — ${d.category}\n${money(Number(d.amount), d.currency)}${d.employees?.name ?? d.party ? `\n${d.employees?.name ?? d.party}` : ""}`,
+      lines: [{ h: d.category }, `Sana: ${d.date}`, ...(d.branch_id ?? d.for_branch_id ? [`Filial: ${names.get((d.branch_id ?? d.for_branch_id)!) ?? ""}`] : []), `Hisob: ${d.currency === "USD" ? "dollar" : d.payment === "card" ? "karta" : "naqd"}`, ...(d.party ? [`${out ? "Kimga" : "Kimdan"}: ${d.party}`] : []), ...(d.employees?.name ? [`Xodim: ${d.employees.name}`] : []), ...(d.note ? [`Izoh: ${d.note}`] : []), { b: `Summa: ${money(Number(d.amount), d.currency)}` }] };
   }
   if (kind === "transfer") {
     const { data: t } = await supabaseAdmin.from("transfers").select("*, transfer_items(qty,products(name,unit))").eq("id", id).maybeSingle();
@@ -180,7 +187,7 @@ export async function dailyReportPdf(date: string) {
   const [names, { data: sales }, { data: docs }, { data: purch }, { data: shifts }, { data: rateRow }] = await Promise.all([
     branchNames(),
     supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", start).lt("created_at", end),
-    supabaseAdmin.from("cash_docs").select("kind,category,currency,amount,branch_id,note,receipt_id,employees(name)").eq("date", date),
+    supabaseAdmin.from("cash_docs").select("kind,category,currency,amount,branch_id,for_branch_id,party,note,receipt_id,employees(name)").neq("category", "ko'chirish").eq("date", date),
     supabaseAdmin.from("purchases").select("total,currency,supplier_id").eq("status", "posted").eq("date", date),
     supabaseAdmin.from("cash_shifts").select("*").gte("closed_at", start).lt("closed_at", end),
     supabaseAdmin.from("exchange_rates").select("rate").order("date", { ascending: false }).limit(1).maybeSingle(),
@@ -204,7 +211,7 @@ export async function dailyReportPdf(date: string) {
     { h: "Filiallar bo'yicha" }, ...([...by].map(([b, v]) => `${names.get(b)}: ${so(v.cash + v.card)} (${v.n} chek) - naqd ${so(v.cash)}, karta ${so(v.card)}`)), ...(by.size ? [] : ["Savdo bo'lmadi."]),
     { h: "Eng ko'p sotilgan tovarlar" }, ...[...top].sort((a, b) => b[1].s - a[1].s).slice(0, 10).map(([k, v], i) => `${i + 1}. ${k} - ${fmt(v.q)} ${v.u}, ${so(v.s)}`),
     { h: "Kassa yakunlari" }, ...(shifts ?? []).map((s) => { const exp = Number(s.opening_cash) + Number(s.cash_sales) - Number(s.cash_out), d = Number(s.closing_cash ?? 0) - exp; return `${names.get(s.branch_id)}: qoldiq ${so(Number(s.closing_cash ?? 0))}, kutilgan ${so(exp)}${Math.abs(d) >= 1 ? `, ${d > 0 ? "ortiqcha" : "kamomad"} ${so(Math.abs(d))}` : ""}`; }), ...(shifts?.length ? [] : ["Yopilgan smena yo'q."]),
-    { h: "Chiqimlar" }, ...out.map((d) => `${d.category}${d.employees?.name ? ` (${d.employees.name})` : ""}${d.branch_id ? ` - ${names.get(d.branch_id)}` : ""}: ${money(Number(d.amount), d.currency)}${d.note ? ` - ${d.note}` : ""}`), ...(out.length ? [] : ["Chiqim yo'q."]),
+    { h: "Chiqimlar" }, ...out.map((d) => `${d.category}${d.employees?.name ? ` (${d.employees.name})` : ""}${d.branch_id ?? d.for_branch_id ? ` - ${names.get((d.branch_id ?? d.for_branch_id)!)}` : ""}${d.party ? ` - ${d.party}` : ""}: ${money(Number(d.amount), d.currency)}${d.note ? ` - ${d.note}` : ""}`), ...(out.length ? [] : ["Chiqim yo'q."]),
     { h: "Kirimlar" }, ...inn.map((d) => `${d.category}: ${money(Number(d.amount), d.currency)}${d.note ? ` - ${d.note}` : ""}`), ...(inn.length ? [] : ["Kirim yo'q."]),
     { h: "Filiallardan depozitga qabul" }, ...(docs ?? []).filter((d) => d.receipt_id).map((d) => `${d.note ?? "Filialdan qabul"}: ${money(Number(d.amount), d.currency)}`),
     { h: "Xaridlar" }, `${purch?.length ?? 0} ta hujjat, jami ${so((purch ?? []).reduce((a, p) => a + uzs(Number(p.total), p.currency), 0))}`,

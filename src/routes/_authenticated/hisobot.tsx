@@ -6,9 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell, Stat } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
-import { Panel, Table, errMsg, useProducts, useRate } from "@/components/erp";
+import { Panel, Table, allRows, errMsg, useProducts, useRate } from "@/components/erp";
 import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
-import { NON_EXPENSE, companyResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
+import { NON_EXPENSE, TRANSFER, companyResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { depositQuery } from "@/lib/deposit";
@@ -36,7 +36,7 @@ function Page() {
       const [s, c, d, t, i, si, b, pu, pr, st, sh, sb] = await Promise.all([
         supabase.from("sales").select("id, total_uzs, created_at, branch_id, payment"),
         supabase.from("sale_costs").select("sale_id, cogs_uzs"),
-        supabase.from("cash_docs").select("kind, category, currency, amount, date, receipt_id"),
+        allRows((a, b) => supabase.from("cash_docs").select("kind, category, currency, amount, date, receipt_id").neq("category", TRANSFER).order("number").range(a, b)),
         supabase.from("timesheets").select("month, days_worked, bonus, deduction, employees(daily_rate, currency)"),
         supabase.from("investments").select("kind, amount_usd"),
         supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs"),
@@ -47,7 +47,7 @@ function Page() {
         supabase.from("cash_shifts").select("id, branch_id, status, opening_cash, cash_sales, card_sales, cash_out, closing_cash, branch_receipts!left(id)"),
         supabase.rpc("supplier_balances"),
       ]);
-      return { sales: s.data ?? [], costs: c.data ?? [], docs: d.data ?? [], ts: t.data ?? [], inv: i.data ?? [], items: si.data ?? [], branches: b.data ?? [], purchases: pu.data ?? [], pcost: pr.data ?? [], stock: st.data ?? [], shifts: sh.data ?? [], sbal: sb.data ?? [] };
+      return { sales: s.data ?? [], costs: c.data ?? [], docs: d, ts: t.data ?? [], inv: i.data ?? [], items: si.data ?? [], branches: b.data ?? [], purchases: pu.data ?? [], pcost: pr.data ?? [], stock: st.data ?? [], shifts: sh.data ?? [], sbal: sb.data ?? [] };
     },
   });
   const D = data.data;
