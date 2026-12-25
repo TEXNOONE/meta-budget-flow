@@ -21,7 +21,7 @@ export const useProducts = () => useQuery({ queryKey: ["products"], queryFn: () 
 export const useRate = () => useQuery({ queryKey: ["rate"], queryFn: async () => Number((await supabase.rpc("current_rate")).data ?? 12800) });
 export const useStock = (branchId: string) => useQuery({
   queryKey: ["stock", branchId], enabled: !!branchId,
-  queryFn: async () => (await supabase.from("stock").select("qty, product_id, products(name, unit, sale_price_uzs, sku)").eq("branch_id", branchId)).data ?? [],
+  queryFn: () => allRows((a, b) => supabase.from("stock").select("qty, product_id, products(name, unit, sale_price_uzs, sku, barcode, brand, group_name, images)").eq("branch_id", branchId).order("product_id").range(a, b)),
 });
 
 export const errMsg = (e: unknown) => {
@@ -91,5 +91,5 @@ export function LinesEditor({ lines, setLines, withPrice, priceLabel }: { lines:
 export const validLines = (lines: Line[]) => lines.filter((l) => l.product_id && Number(l.qty) > 0);
 
 export function useOpenShift(branch: string) {
-  return useQuery({ queryKey: ["shift", branch], enabled: !!branch, queryFn: async () => (await supabase.from("cash_shifts").select("*").eq("branch_id", branch).eq("status", "open").maybeSingle()).data });
+  return useQuery({ queryKey: ["shift", branch], enabled: !!branch, queryFn: async () => { const { data, error } = await supabase.from("cash_shifts").select("*").eq("branch_id", branch).eq("status", "open").maybeSingle(); if (error) throw error; return data; } });
 }

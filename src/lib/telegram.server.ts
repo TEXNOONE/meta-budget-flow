@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizePhone } from "./phone";
-import { ROLE_LABELS, NON_EXPENSE, TRANSFER, cashBalance, monthRange, netProfit, payroll, payrollBalance, toUZS, type Role } from "./erp";
+import { ROLE_LABELS, countResult, NON_EXPENSE, TRANSFER, cashBalance, monthRange, netProfit, payroll, payrollBalance, toUZS, type Role } from "./erp";
 
 const APP_URL = (process.env["APP_URL"] ?? "").replace(/\/+$/, "");
 export const WEBHOOK_URL = `${APP_URL}/api/public/telegram/webhook`;
@@ -144,7 +144,11 @@ async function monthReport(me: Me) {
       const { data: c } = await supabaseAdmin.from("sale_costs").select("cogs_uzs").in("sale_id", ids.slice(i, i + 500));
       cogs += (c ?? []).reduce((a, x) => a + Number(x.cogs_uzs), 0);
     }
-    const np = netProfit({ revenue, cogs, expenses, payroll: pay });
+    const { data: counts } = await supabaseAdmin.from("inventories").select("inventory_items(system_qty,counted_qty,inventory_item_costs(cost_uzs))").eq("status", "posted").gte("date", startDate).lt("date", endDate);
+    const cnt = countResult(counts ?? []);
+    if (cnt.shortage) text += `\nInventarizatsiya kamomadi: ${so(cnt.shortage)}`;
+    if (cnt.surplus) text += `\nInventarizatsiya ortiqchasi: ${so(cnt.surplus)}`;
+    const np = netProfit({ revenue, cogs, expenses, payroll: pay, ...cnt });
     text += `\nTannarx: ${so(cogs)}\n\n<b>Sof foyda: ${so(np)}</b> (≈ $${fmt(np / r)})`;
   }
   return text;

@@ -108,8 +108,8 @@ export async function buildEvent(kind: EventKind, id: string): Promise<Built | n
     const { data: s } = await supabaseAdmin.from("sales").select("*, sale_items(qty,price_uzs,products(name,unit))").eq("id", id).maybeSingle();
     if (!s) return null;
     const br = names.get(s.branch_id) ?? "";
-    return { title: "Savdo cheki", reports: ["today"], createdBy: s.created_by, createdAt: s.created_at, caption: `🧾 <b>Yangi savdo</b> — ${br}\n${so(Number(s.total_uzs))} (${s.payment === "card" ? "karta" : "naqd"})`,
-      lines: [{ h: `Filial: ${br}` }, ...s.sale_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""} x ${so(Number(i.price_uzs))} = ${so(Number(i.qty) * Number(i.price_uzs))}`), { b: `Jami: ${so(Number(s.total_uzs))}` }, `To'lov: ${s.payment === "card" ? "Karta" : "Naqd"}`] };
+    return { title: `Savdo cheki ${s.number}`, reports: ["today"], createdBy: s.created_by, createdAt: s.created_at, caption: `🧾 <b>Yangi savdo</b> — ${br}\n${so(Number(s.total_uzs))} (${s.payment === "card" ? "karta" : "naqd"})`,
+      lines: [{ h: `Filial: ${br}` }, ...s.sale_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""} x ${so(Number(i.price_uzs))} = ${so(Number(i.qty) * Number(i.price_uzs))}`), ...(Number(s.discount_uzs) ? [`Chegirma: ${so(Number(s.discount_uzs))}`] : []), { b: `Jami: ${so(Number(s.total_uzs))}` }, ...(s.cashier_name ? [`Kassir: ${s.cashier_name}`] : []), `To'lov: ${s.payment === "card" ? "Karta" : "Naqd"}`] };
   }
   if (kind === "purchase") {
     const { data: p } = await supabaseAdmin.from("purchases").select("*, purchase_items(qty,price,products(name,unit))").eq("id", id).maybeSingle();

@@ -26,9 +26,20 @@ export const toUSD = (amount: number, currency: string, rate: number) => (curren
 
 export const payroll = (dailyRate: number, days: number, bonus: number, deduction: number) => dailyRate * days + bonus - deduction;
 
-/** Month net profit = sales − cost of goods sold − operating expenses − payroll (same currency). */
-export function netProfit(p: { revenue: number; cogs: number; expenses: number; payroll: number }) {
-  return p.revenue - p.cogs - p.expenses - p.payroll;
+/** Month net profit = sales − cost of goods sold − operating expenses − payroll − stock lost at counts + stock found (same currency). */
+export function netProfit(p: { revenue: number; cogs: number; expenses: number; payroll: number; shortage?: number; surplus?: number }) {
+  return p.revenue - p.cogs - p.expenses - p.payroll - (p.shortage ?? 0) + (p.surplus ?? 0);
+}
+
+type CountLine = { system_qty: number | string; counted_qty: number | string; inventory_item_costs: { cost_uzs: number | string } | null };
+/** Shortage and surplus of confirmed stock counts, at the cost saved when they were confirmed. */
+export function countResult(docs: { inventory_items: CountLine[] }[]) {
+  const r = { shortage: 0, surplus: 0 };
+  for (const d of docs) for (const i of d.inventory_items) {
+    const v = (Number(i.counted_qty) - Number(i.system_qty)) * Number(i.inventory_item_costs?.cost_uzs ?? 0);
+    if (v < 0) r.shortage -= v; else r.surplus += v;
+  }
+  return r;
 }
 
 /**

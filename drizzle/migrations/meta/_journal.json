@@ -211,6 +211,13 @@
       "when": 1798226000000,
       "tag": "0029_cash_flow",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798227000000,
+      "tag": "0030_pos_receipts",
+      "breakpoints": true
     }
   ]
 }

@@ -8,7 +8,7 @@ import { AppShell, Stat } from "@/components/AppShell";
 import { supabase } from "@/integrations/supabase/client";
 import { Panel, Table, allRows, errMsg, useProducts, useRate } from "@/components/erp";
 import { fmtNum, fmtUSD, fmtUZS } from "@/lib/brand";
-import { NON_EXPENSE, TRANSFER, companyResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
+import { NON_EXPENSE, TRANSFER, companyResult, countResult, netProfit, payroll, thisMonth, toUSD, toUZS } from "@/lib/erp";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { depositQuery } from "@/lib/deposit";
@@ -33,33 +33,37 @@ function Page() {
   const data = useQuery({
     queryKey: ["report-all"],
     queryFn: async () => {
-      const [s, c, d, t, i, si, b, pu, pr, st, sh, sb] = await Promise.all([
-        supabase.from("sales").select("id, total_uzs, created_at, branch_id, payment"),
-        supabase.from("sale_costs").select("sale_id, cogs_uzs"),
+      const [s, c, d, t, i, si, b, pu, pr, st, sh, sb, cn] = await Promise.all([
+        allRows((a, b) => supabase.from("sales").select("id, total_uzs, created_at, branch_id, payment").order("id").range(a, b)),
+        allRows((a, b) => supabase.from("sale_costs").select("sale_id, cogs_uzs").order("sale_id").range(a, b)),
         allRows((a, b) => supabase.from("cash_docs").select("kind, category, currency, amount, date, receipt_id").neq("category", TRANSFER).order("number").range(a, b)),
         supabase.from("timesheets").select("month, days_worked, bonus, deduction, employees(daily_rate, currency)"),
         supabase.from("investments").select("kind, amount_usd"),
-        supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs"),
+        allRows((a, b) => supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs").order("id").range(a, b)),
         supabase.from("branches").select("id, name, is_central"),
         supabase.from("purchases").select("currency, total, status, date"),
         supabase.from("product_costs").select("product_id, cost_usd"),
         supabase.from("stock").select("branch_id, product_id, qty"),
         supabase.from("cash_shifts").select("id, branch_id, status, opening_cash, cash_sales, card_sales, cash_out, closing_cash, branch_receipts!left(id)"),
         supabase.rpc("supplier_balances"),
+        allRows((a, b) => supabase.from("inventories").select("date, inventory_items(system_qty, counted_qty, inventory_item_costs(cost_uzs))").eq("status", "posted").order("number").range(a, b)),
       ]);
-      return { sales: s.data ?? [], costs: c.data ?? [], docs: d, ts: t.data ?? [], inv: i.data ?? [], items: si.data ?? [], branches: b.data ?? [], purchases: pu.data ?? [], pcost: pr.data ?? [], stock: st.data ?? [], shifts: sh.data ?? [], sbal: sb.data ?? [] };
+      // Shifted to Tashkent time, so a sale after midnight falls into its own day and month.
+      const sales = s.map((x) => ({ ...x, created_at: new Date(new Date(x.created_at).getTime() + 5 * 3600e3).toISOString() }));
+      return { counts: cn, sales, costs: c, docs: d, ts: t.data ?? [], inv: i.data ?? [], items: si, branches: b.data ?? [], purchases: pu.data ?? [], pcost: pr.data ?? [], stock: st.data ?? [], shifts: sh.data ?? [], sbal: sb.data ?? [] };
     },
   });
   const D = data.data;
   const calc = (m: string | null) => {
-    if (!D) return { revenue: 0, cogs: 0, expenses: 0, pay: 0, net: 0 };
+    if (!D) return { revenue: 0, cogs: 0, expenses: 0, pay: 0, shortage: 0, surplus: 0, net: 0 };
     const sales = D.sales.filter((x) => !m || x.created_at.slice(0, 7) === m);
     const ids = new Set(sales.map((x) => x.id));
     const revenue = sales.reduce((a, x) => a + Number(x.total_uzs), 0);
     const cogs = D.costs.filter((x) => ids.has(x.sale_id)).reduce((a, x) => a + Number(x.cogs_uzs), 0);
     const expenses = D.docs.filter((x) => x.kind === "out" && !NON_EXPENSE.includes(x.category) && (!m || x.date.slice(0, 7) === m)).reduce((a, x) => a + toUZS(Number(x.amount), x.currency, rate), 0);
     const pay = D.ts.filter((x) => !m || x.month === m).reduce((a, x) => a + toUZS(payroll(Number(x.employees?.daily_rate ?? 0), Number(x.days_worked), Number(x.bonus), Number(x.deduction)), x.employees?.currency ?? "UZS", rate), 0);
-    return { revenue, cogs, expenses, pay, net: netProfit({ revenue, cogs, expenses, payroll: pay }) };
+    const cnt = countResult(D.counts.filter((x) => !m || x.date.slice(0, 7) === m));
+    return { revenue, cogs, expenses, pay, ...cnt, net: netProfit({ revenue, cogs, expenses, payroll: pay, ...cnt }) };
   };
   const mo = calc(month);
   const all = calc(null);
@@ -157,6 +161,8 @@ function Page() {
           {row("Sotilgan tovar tannarxi", mo.cogs, true)}
           {row("Xarajatlar (ijara, kommunal va b.)", mo.expenses, true)}
           {row("Ish haqi (tabel)", mo.pay, true)}
+          {row("Inventarizatsiya: kamomad", mo.shortage, true)}
+          {mo.surplus > 0 && row("Inventarizatsiya: ortiqcha", mo.surplus)}
           <div className="mt-3 flex justify-between font-display text-2xl font-bold"><span>Sof foyda</span><span className={mo.net < 0 ? "text-destructive" : ""}>{fmtUZS(mo.net)}</span></div>
           <p className="text-right text-sm text-muted-foreground">{fmtUSD(mo.net / rate)} (kurs {fmtUZS(rate)})</p>
         </Panel>
