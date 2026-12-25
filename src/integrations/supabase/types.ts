@@ -484,6 +484,7 @@ export type Database = {
       }
       employees: {
         Row: {
+          archived: boolean
           branch_id: string | null
           created_at: string
           currency: string
@@ -495,6 +496,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          archived?: boolean
           branch_id?: string | null
           created_at?: string
           currency?: string
@@ -506,6 +508,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          archived?: boolean
           branch_id?: string | null
           created_at?: string
           currency?: string
@@ -1447,6 +1450,7 @@ export type Database = {
       }
       timesheets: {
         Row: {
+          daily_rate: number | null
           bonus: number
           days_worked: number
           deduction: number
@@ -1455,6 +1459,7 @@ export type Database = {
           month: string
         }
         Insert: {
+          daily_rate?: number | null
           bonus?: number
           days_worked?: number
           deduction?: number
@@ -1463,6 +1468,7 @@ export type Database = {
           month: string
         }
         Update: {
+          daily_rate?: number | null
           bonus?: number
           days_worked?: number
           deduction?: number

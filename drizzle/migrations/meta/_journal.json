@@ -218,6 +218,13 @@
       "when": 1798227000000,
       "tag": "0030_pos_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798230600000,
+      "tag": "0031_security_payroll_orders",
+      "breakpoints": true
     }
   ]
 }

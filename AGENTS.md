@@ -29,3 +29,10 @@
 - Cash docs: `branch_id` = whose till moved (null = central deposit), `for_branch_id` = which place a central payment was for. Transfers/exchange are pairs (`transfer_id`, category `TRANSFER`) made by `transfer_money`; every income/expense total must skip them. Docs with receipt/investment/transfer/purchase links keep their sum (`cash_doc_guard`); edits and deletes are logged in `cash_docs_log`. `cash_plans` touch no balance until `pay_plan`.
 - POS: `pos_sale` takes prices from the database (the sent price only detects a change), discounts need branch_manager/owner/SEO, `client_key` makes retries safe. `sale_items.price_uzs` = paid price after discount, `list_price` = shelf price. `cash_shifts.cash_out` is net (out − in). Receipts are printed from the saved sale by `printSale` (src/components/PosPay.tsx, HTML in src/lib/pos.ts) with the branch name on top.
 - Net profit includes confirmed stock counts: `countResult()` (shortage −, surplus +) in the report and the Telegram month report.
+
+## Audit rules (0031)
+- In plpgsql guards never write `IF NOT (a OR b=c AND ...)`: for a shop customer `my_role()`/`my_branch()` are NULL and the check silently passes. Use `can_sell(branch)` or wrap in `coalesce(...,false)`.
+- New SQL functions: `REVOKE EXECUTE ... FROM PUBLIC, anon`.
+- Online orders: stock and revenue at confirm, cash enters the open shift at "delivered", cancelling a confirmed order returns the stock and deletes the sale.
+- `timesheets.daily_rate` is the rate of that month; use it before `employees.daily_rate`. Employees are archived, never deleted.
+- Lists: `allRows` (over 1000 rows), `rowsOf` (throws on error), `LoadError` on the page. Days and months: Tashkent helpers only; dates on screen: `fmtDate`/`fmtDateTime`.

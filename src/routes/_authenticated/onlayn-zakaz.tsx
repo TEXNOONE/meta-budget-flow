@@ -43,7 +43,7 @@ function Page() {
       return (data ?? []) as Order[];
     },
   });
-  const done = (msg: string) => { qc.invalidateQueries({ queryKey: ["web-orders"] }); qc.invalidateQueries({ queryKey: ["stock"] }); qc.invalidateQueries({ queryKey: ["dash"] }); toast.success(msg); };
+  const done = (msg: string) => { qc.invalidateQueries({ queryKey: ["web-orders"] }); qc.invalidateQueries({ queryKey: ["stock"] }); qc.invalidateQueries({ queryKey: ["dash"] }); qc.invalidateQueries({ queryKey: ["shift"] }); toast.success(msg); };
   const confirmO = useMutation({
     mutationFn: async (id: string) => { const { data, error } = await (supabase as any).rpc("confirm_web_order", { _id: id }); if (error) throw error; return data as string; },
     onSuccess: (saleId) => { if (saleId) notify({ data: { kind: "sale", id: saleId } }).catch(() => {}); done("Buyurtma tasdiqlandi, tovar ombordan chiqarildi"); },
@@ -51,7 +51,7 @@ function Page() {
   });
   const deliver = useMutation({
     mutationFn: async (id: string) => { const { error } = await (supabase as any).rpc("deliver_web_order", { _id: id }); if (error) throw error; },
-    onSuccess: () => done("Buyurtma topshirildi deb belgilandi"), onError: (e) => toast.error(errMsg(e)),
+    onSuccess: () => done("Buyurtma topshirildi, pul kassaga yozildi"), onError: (e) => toast.error(errMsg(e)),
   });
   const cancel = useMutation({
     mutationFn: async (id: string) => { const { error } = await (supabase as any).rpc("cancel_web_order", { _id: id }); if (error) throw error; },
@@ -91,10 +91,11 @@ function Page() {
                     <Button variant="outline" size="sm" disabled={busy} onClick={() => { if (confirm(`${orderCode(o.number)} buyurtmani bekor qilasizmi?`)) cancel.mutate(o.id); }}>Bekor qilish</Button>
                     <Button variant="hero" size="sm" disabled={busy} onClick={() => confirmO.mutate(o.id)}>Tasdiqlash</Button>
                   </>}
-                  {o.status === "confirmed" && <Button variant="hero" size="sm" disabled={busy} onClick={() => deliver.mutate(o.id)}>Topshirildi</Button>}
+                  {o.status === "confirmed" && <Button variant="outline" size="sm" disabled={busy} onClick={() => { if (confirm(`${orderCode(o.number)} bekor qilinsinmi? Tovar omborga qaytadi, savdo o'chiriladi.`)) cancel.mutate(o.id); }}>Bekor qilish</Button>}
+                  {o.status === "confirmed" && <Button variant="hero" size="sm" disabled={busy} onClick={() => { if (confirm(`${fmtUZS(Number(o.total_uzs))} naqd pul olindimi? Shu summa ochiq kassaga yoziladi.`)) deliver.mutate(o.id); }}>Topshirildi, pul olindi</Button>}
                 </div>
               </div>
-              {o.status === "confirmed" && <p className="mt-2 text-xs text-muted-foreground">Tasdiqlangan buyurtma savdoga yozilgan. Qaytarish kerak bo'lsa POS → Tovar qaytarish.</p>}
+              {o.status === "confirmed" && <p className="mt-2 text-xs text-muted-foreground">Tovar ombordan chiqarilgan. Mijoz pulni berganda «Topshirildi»ni bosing: pul ochiq kassaga yoziladi. Mijoz olmasa «Bekor qilish»: tovar omborga qaytadi.</p>}
             </Panel>
           ))}
         </div>

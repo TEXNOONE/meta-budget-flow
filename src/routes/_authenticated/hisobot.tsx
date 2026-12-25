@@ -37,7 +37,7 @@ function Page() {
         allRows((a, b) => supabase.from("sales").select("id, total_uzs, created_at, branch_id, payment, shift_id").order("id").range(a, b)),
         allRows((a, b) => supabase.from("sale_costs").select("sale_id, cogs_uzs").order("sale_id").range(a, b)),
         allRows((a, b) => supabase.from("cash_docs").select("kind, category, currency, amount, date, receipt_id, branch_id, payment, created_at").neq("category", TRANSFER).order("number").range(a, b)),
-        allRows((a, b) => supabase.from("timesheets").select("month, days_worked, bonus, deduction, employees(daily_rate, currency)").order("id").range(a, b)),
+        allRows((a, b) => supabase.from("timesheets").select("month, daily_rate, days_worked, bonus, deduction, employees(daily_rate, currency)").order("id").range(a, b)),
         allRows((a, b) => supabase.from("investments").select("kind, amount_usd").order("id").range(a, b)),
         allRows((a, b) => supabase.from("sale_items").select("sale_id, product_id, qty, price_uzs").order("id").range(a, b)),
         supabase.from("branches").select("id, name, is_central"),
@@ -61,7 +61,7 @@ function Page() {
     const revenue = sales.reduce((a, x) => a + Number(x.total_uzs), 0);
     const cogs = D.costs.filter((x) => ids.has(x.sale_id)).reduce((a, x) => a + Number(x.cogs_uzs), 0);
     const expenses = D.docs.filter((x) => x.kind === "out" && !NON_EXPENSE.includes(x.category) && (!m || x.date.slice(0, 7) === m)).reduce((a, x) => a + toUZS(Number(x.amount), x.currency, rate), 0);
-    const pay = D.ts.filter((x) => !m || x.month === m).reduce((a, x) => a + toUZS(payroll(Number(x.employees?.daily_rate ?? 0), Number(x.days_worked), Number(x.bonus), Number(x.deduction)), x.employees?.currency ?? "UZS", rate), 0);
+    const pay = D.ts.filter((x) => !m || x.month === m).reduce((a, x) => a + toUZS(payroll(Number(x.daily_rate ?? x.employees?.daily_rate ?? 0), Number(x.days_worked), Number(x.bonus), Number(x.deduction)), x.employees?.currency ?? "UZS", rate), 0);
     const cnt = countResult(D.counts.filter((x) => !m || x.date.slice(0, 7) === m));
     return { revenue, cogs, expenses, pay, ...cnt, net: netProfit({ revenue, cogs, expenses, payroll: pay, ...cnt }) };
   };

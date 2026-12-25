@@ -149,11 +149,11 @@ async function monthReport(me: Me) {
   const [sales, docs, { data: ts }] = await Promise.all([
     allRows((a, b) => supabaseAdmin.from("sales").select("id,total_uzs").gte("created_at", start).lt("created_at", end).order("id").range(a, b)),
     allRows((a, b) => supabaseAdmin.from("cash_docs").select("kind,category,currency,amount").gte("date", startDate).lt("date", endDate).order("number").range(a, b)),
-    supabaseAdmin.from("timesheets").select("days_worked,bonus,deduction,employees(daily_rate,currency)").eq("month", m),
+    supabaseAdmin.from("timesheets").select("daily_rate,days_worked,bonus,deduction,employees(daily_rate,currency)").eq("month", m),
   ]);
   const revenue = (sales ?? []).reduce((a, x) => a + Number(x.total_uzs), 0);
   const expenses = (docs ?? []).filter((x) => x.kind === "out" && !NON_EXPENSE.includes(x.category)).reduce((a, x) => a + toUZS(Number(x.amount), x.currency, r), 0);
-  const pay = (ts ?? []).reduce((a, x) => a + toUZS(payroll(Number(x.employees?.daily_rate ?? 0), Number(x.days_worked), Number(x.bonus), Number(x.deduction)), x.employees?.currency ?? "UZS", r), 0);
+  const pay = (ts ?? []).reduce((a, x) => a + toUZS(payroll(Number(x.daily_rate ?? x.employees?.daily_rate ?? 0), Number(x.days_worked), Number(x.bonus), Number(x.deduction)), x.employees?.currency ?? "UZS", r), 0);
   let text = `📅 <b>Oylik hisobot</b> (${m})\n\nSavdo: ${so(revenue)} (${sales.filter((x) => Number(x.total_uzs) > 0).length} ta chek)\nXarajatlar: ${so(expenses)}\nIsh haqi: ${so(pay)}`;
   if (isMgr(me.role)) {
     const costs = await allRows((a, b) => supabaseAdmin.from("sale_costs").select("cogs_uzs,sales!inner(created_at)").gte("sales.created_at", start).lt("sales.created_at", end).order("sale_id").range(a, b));
@@ -201,16 +201,17 @@ async function purchasesReport() {
 
 async function payrollData(employeeIds?: string[]) {
   const m = curMonth(), { startDate, endDate } = monthRange(m);
-  let eq = supabaseAdmin.from("employees").select("id,name,daily_rate,currency");
+  let eq = supabaseAdmin.from("employees").select("id,name,daily_rate,currency,archived");
   if (employeeIds) eq = eq.in("id", employeeIds);
   const [{ data: emps }, { data: ts }, { data: paid }, r] = await Promise.all([
     
-    eq, supabaseAdmin.from("timesheets").select("employee_id,days_worked,bonus,deduction").eq("month", m),
+    eq, supabaseAdmin.from("timesheets").select("employee_id,daily_rate,days_worked,bonus,deduction").eq("month", m),
     supabaseAdmin.from("cash_docs").select("employee_id,kind,amount,currency,date").eq("category", "ish haqi").gte("date", startDate).lt("date", endDate), rate(),
   ]);
-  return (emps ?? []).map((e) => {
+  // Former staff stay in the months they worked or were paid in.
+  return (emps ?? []).filter((e) => !e.archived || ts?.some((x) => x.employee_id === e.id) || paid?.some((x) => x.employee_id === e.id)).map((e) => {
     const t = ts?.find((x) => x.employee_id === e.id);
-    const accrued = t ? payroll(Number(e.daily_rate), Number(t.days_worked), Number(t.bonus), Number(t.deduction)) : 0;
+    const accrued = t ? payroll(Number(t.daily_rate ?? e.daily_rate), Number(t.days_worked), Number(t.bonus), Number(t.deduction)) : 0;
     // Same rule as the payroll page: money given back is subtracted, another currency goes by the rate.
     const pays = (paid ?? []).filter((x) => x.employee_id === e.id).map((x) => { const v = Number(x.amount) * (x.kind === "out" ? 1 : -1); return { ...x, amount: x.currency === e.currency ? v : e.currency === "USD" ? v / r : v * r }; });
     const p = pays.reduce((a, x) => a + Number(x.amount), 0);

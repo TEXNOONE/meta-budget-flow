@@ -115,6 +115,7 @@ export const deleteStaff = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
     if (error) throw new Error("O'chirib bo'lmadi");
     await supabaseAdmin.from("staff").delete().eq("user_id", data.userId);
+    await supabaseAdmin.from("employees").update({ archived: true }).eq("user_id", data.userId); // salary history stays
     return { ok: true };
   });
 
