@@ -84,12 +84,12 @@ async function branchNames() {
 type Bal = { currency: string; purchased: number; paid: number; balance: number };
 async function supplierBalance(id: string): Promise<Bal[]> {
   const [{ data: p }, { data: d }] = await Promise.all([
-    supabaseAdmin.from("purchases").select("currency,total,paid").eq("supplier_id", id).eq("status", "posted"),
+    supabaseAdmin.from("purchases").select("currency,total,paid,status").eq("supplier_id", id).in("status", ["posted", "cancelled"]),
     supabaseAdmin.from("cash_docs").select("currency,amount,kind").eq("supplier_id", id),
   ]);
   const m = new Map<string, Bal>();
   const g = (c: string) => m.get(c) ?? (m.set(c, { currency: c, purchased: 0, paid: 0, balance: 0 }), m.get(c)!);
-  for (const x of p ?? []) { const b = g(x.currency); b.purchased += Number(x.total); b.paid += Number(x.paid ?? x.total); }
+  for (const x of p ?? []) { const b = g(x.currency); if (x.status === "posted") b.purchased += Number(x.total); b.paid += Number(x.paid ?? x.total); }
   for (const x of d ?? []) { const b = g(x.currency); b.paid += (x.kind === "out" ? 1 : -1) * Number(x.amount); }
   for (const b of m.values()) b.balance = b.purchased - b.paid;
   return [...m.values()];
@@ -115,11 +115,11 @@ export async function buildEvent(kind: EventKind, id: string): Promise<Built | n
     const { data: p } = await supabaseAdmin.from("purchases").select("*, purchase_items(qty,price,products(name,unit))").eq("id", id).maybeSingle();
     if (!p) return null;
     const { data: sup } = p.supplier_id ? await supabaseAdmin.from("suppliers").select("name").eq("id", p.supplier_id).maybeSingle() : { data: null };
-    const paid = Number(p.paid ?? p.total), debt = Number(p.total) - paid;
+    const posted = p.status === "posted", paid = posted ? Number(p.paid ?? p.total) : 0, debt = posted ? Number(p.total) - paid : 0;
     const bal = p.supplier_id ? await supplierBalance(p.supplier_id) : [];
-    return { title: "Xarid hujjati", reports: ["purchases", "suppliers"], createdBy: p.created_by, createdAt: p.created_at, caption: `📥 <b>Yangi xarid</b> — ${sup?.name ?? ""}\nJami: ${money(Number(p.total), p.currency)}\nTo'landi: ${money(paid, p.currency)}${debt > 0 ? `\n❗ Qarz: ${money(debt, p.currency)}` : ""}${balText(bal)}`,
+    return { title: `${p.status === "draft" ? "Ta'minotchiga buyurtma" : "Xarid hujjati"} ${p.number}`, reports: ["purchases", "suppliers"], createdBy: p.posted_by ?? p.created_by, createdAt: p.posted_at ?? p.created_at, caption: `📥 <b>Yangi xarid</b> — ${sup?.name ?? ""}\nJami: ${money(Number(p.total), p.currency)}\nTo'landi: ${money(paid, p.currency)}${debt > 0 ? `\n❗ Qarz: ${money(debt, p.currency)}` : ""}${balText(bal)}`,
       lines: [{ h: `Ta'minotchi: ${sup?.name ?? "-"}` }, `Sana: ${p.date}   Valyuta: ${p.currency}   Kurs: ${fmt(Number(p.rate))}`, ...(p.note ? [`Izoh: ${p.note}`] : []), { h: "Tovarlar" },
-        ...p.purchase_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""} x ${money(Number(i.price), p.currency)} = ${money(Number(i.qty) * Number(i.price), p.currency)}`), { b: `Jami: ${money(Number(p.total), p.currency)}` }, `To'langan: ${money(paid, p.currency)}`, ...(debt > 0 ? [{ b: `Qarz (to'lanmagan): ${money(debt, p.currency)}` }] : []), ...balLines(bal), "Tovarlar markaziy omborga kirim qilindi."] };
+        ...p.purchase_items.map((i) => `${i.products?.name}  -  ${fmt(Number(i.qty))} ${i.products?.unit ?? ""} x ${money(Number(i.price), p.currency)} = ${money(Number(i.qty) * Number(i.price), p.currency)}`), { b: `Jami: ${money(Number(p.total), p.currency)}` }, ...(posted ? [`Qabul paytida to'langan: ${money(paid, p.currency)}`] : []), ...(debt > 0 ? [{ b: `Qabul paytidagi qarz: ${money(debt, p.currency)}` }] : []), ...balLines(bal), posted ? "Tovarlar markaziy omborga kirim qilindi." : p.status === "cancelled" ? "HUJJAT BEKOR QILINGAN." : "Buyurtma: tovar hali omborga kirmagan."] };
   }
   if (kind === "cash_doc") {
     const { data: d } = await supabaseAdmin.from("cash_docs").select("*, employees(name), suppliers(name)").eq("id", id).maybeSingle();
@@ -180,7 +180,7 @@ export async function dailyReportPdf(date: string) {
     branchNames(),
     supabaseAdmin.from("sales").select("id,branch_id,total_uzs,payment").gte("created_at", start).lt("created_at", end),
     supabaseAdmin.from("cash_docs").select("kind,category,currency,amount,branch_id,note,receipt_id,employees(name)").eq("date", date),
-    supabaseAdmin.from("purchases").select("total,currency,supplier_id").eq("date", date),
+    supabaseAdmin.from("purchases").select("total,currency,supplier_id").eq("status", "posted").eq("date", date),
     supabaseAdmin.from("cash_shifts").select("*").gte("closed_at", start).lt("closed_at", end),
     supabaseAdmin.from("exchange_rates").select("rate").order("date", { ascending: false }).limit(1).maybeSingle(),
   ]);

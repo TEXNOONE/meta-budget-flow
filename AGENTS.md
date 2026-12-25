@@ -20,3 +20,5 @@
 - Auth invalidation uses `subscribeAuthChanges`: defer work outside auth callbacks and ignore same-user SIGNED_IN events to prevent lock contention/refetch storms; `useMe` uses the protected route's user and identity-scoped cache, while RLS/server auth remain authoritative.
 - Manager day close uses atomic `settle_branch_shifts` with unique shift receipts; receipt-linked cash docs credit central `deposit_balance` but are excluded from sales-plus-doc company flows, preventing double revenue. Invested capital and profit formulas stay separate.
 - Report Depozit $: `depositWorth`/`abcClasses` in src/lib/erp.ts (tested) — one place for the rule.
+- Purchases: `draft` = order (no stock/money), `posted` = received, `cancelled`. Write only via `save_purchase`/`receive_purchase`/`cancel_purchase` (atomic); posted rows cannot be deleted. `cash_docs.purchase_id` links money to a purchase; per-document debt comes from `purchase_debts()` (general supplier payments settle the oldest debts first), never from `total - paid`.
+- Migrations are not run by deploy: apply `drizzle/migrations/*.sql` in Supabase before merging code that needs them.
